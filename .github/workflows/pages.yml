@@ -1,6 +1,8 @@
-# Builds the documentation site (site/) from docs/ and publishes it to GitHub Pages.
+# Builds the documentation site (site/) from docs/ and, once publishing is switched on, publishes it to GitHub Pages.
 # Generated into the public repository by the projection; edit it in the development repository.
-# Repository settings: Pages -> Source -> "GitHub Actions".
+# Publishing is off until the site's public address and the way it is published are settled: the deploy job runs
+# only when the repository variable DOCS_DEPLOY is "true" (Settings -> Secrets and variables -> Actions -> Variables),
+# together with Pages -> Source -> "GitHub Actions". Until then every push still builds and tests the site.
 name: Docs site
 
 on:
@@ -48,7 +50,7 @@ jobs:
           path: site/dist
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && vars.DOCS_DEPLOY == 'true'
     needs: build
     runs-on: ubuntu-latest
     environment:
