@@ -1,12 +1,21 @@
-"""Grade (spec AC4, Tech Spec G4, DEC-2026-11-03-02): two grades, urgent and advisory. urgent means the technical severity
-(the first of cvss_v4, cvss_v3, cna, vendor that the record has) is at or above the threshold — 9.0 by default, set per
-repository in projects/<p>/security/grading.yaml and overridden per environment; every change is kept in history.
-KEV and EPSS order the note, they never change the grade. Candidates without any score are advisory with reason
-no-score; matches out of range or inside an accepted risk's term are filtered with their reason, never dropped.
+"""Grade (DEC-2026-11-10-02·03, superseding DEC-2026-11-03-02): two grades, urgent and advisory, split by exploitation.
+urgent means the record is on KEV (whatever its scores) or its EPSS is at or above the threshold — 0.1 by default, set per
+repository in projects/<p>/security/grading.yaml and overridden per environment; every change is kept in history. The
+basis is the same for every project; only the threshold can be set. A record that bundles several vulnerabilities (an OS
+notice) is urgent when any of them is on KEV, and the reason names the listed ones. Technical severity (the first of
+cvss_v4, cvss_v3, cna, vendor) never changes the grade; it is shown beside the reason and breaks ties in the order.
+When EPSS is not known (an advisory without a CVE id, or one too new to be scored) the match is advisory, level P4,
+with reason no-score whatever its severity (DEC-2026-11-10-05) — the severity and the vendor label are shown beside the
+reason so a person can promote it. Inside the two grades every match carries a priority level: P0 on KEV · P1 EPSS at or
+above the threshold and critical severity (at or above severity_high, 9.0) · P2 EPSS at or above the threshold · P3
+critical severity with EPSS below it · P4 the rest. P0–P2 are
+urgent, P3–P4 advisory; the level orders the note and sets the order's due date (due_days). Matches out of range or
+inside an accepted risk's term are filtered with their reason, never dropped. A CVSS `threshold` left in an older grading.yaml is not used;
+`grade` says so and goes on.
 
   python3 -m kb security grade [--date YYYY-MM-DD]
   python3 -m kb security grading show --project P
-  python3 -m kb security grading set --project P [--env E] threshold 8.0 --by NAME
+  python3 -m kb security grading set --project P [--env E] epss_threshold 0.05 --by NAME
 """
 from __future__ import annotations
 
@@ -20,7 +29,9 @@ import yaml
 from kb.security import match as M
 from kb.security.store import Store, now_iso, store_path
 
-DEFAULT = {"threshold": 9.0, "severity_order": ["cvss_v4", "cvss_v3", "cna", "vendor"], "due_days": {"kev": 3, "urgent": 14}}
+DEFAULT = {"epss_threshold": 0.1, "severity_high": 9.0, "severity_order": ["cvss_v4", "cvss_v3", "cna", "vendor"],
+           "due_days": {"P0": 2, "P1": 5, "P2": 10, "kev": 3, "urgent": 14}}       # kev · urgent: orders written before the levels
+LEVELS = ("P0", "P1", "P2", "P3", "P4")
 TEMPLATE = Path(__file__).resolve().parents[2] / "core" / "templates" / "vault" / "security" / "grading.yaml"
 
 
@@ -52,25 +63,51 @@ def save_grading(vault: Path, project: str, doc: dict) -> Path:
 
 
 def threshold_for(doc: dict, environment: str | None) -> tuple[float, str]:
+    """The EPSS threshold that applies and where it came from."""
     env = (doc.get("environments") or {}).get(environment or "", {})
-    if isinstance(env, dict) and env.get("threshold") is not None:
-        return float(env["threshold"]), f"environments.{environment}"
-    return float(doc["default"]["threshold"]), "default"
+    if isinstance(env, dict) and env.get("epss_threshold") is not None:
+        return float(env["epss_threshold"]), f"environments.{environment}"
+    return float(doc["default"]["epss_threshold"]), "default"
+
+
+def legacy_thresholds(doc: dict) -> list[tuple[str, float]]:
+    """(scope, value) of every CVSS `threshold` an older grading.yaml still carries — read by nothing since DEC-2026-11-10-02."""
+    out = []
+    if (doc.get("default") or {}).get("threshold") is not None:
+        out.append(("default", doc["default"]["threshold"]))
+    for name, env in (doc.get("environments") or {}).items():
+        if isinstance(env, dict) and env.get("threshold") is not None:
+            out.append((f"environments.{name}", env["threshold"]))
+    return out
 
 
 def set_threshold(vault: Path, project: str, value: float, by: str, environment: str | None = None, at: str | None = None) -> dict:
+    if not 0.0 <= value <= 1.0:
+        raise ValueError(f"epss_threshold 는 0 과 1 사이의 확률이다: {value}")
     doc = load_grading(vault, project)
     if environment:
-        before = (doc["environments"].get(environment) or {}).get("threshold")
-        doc["environments"].setdefault(environment, {})["threshold"] = value
+        before = (doc["environments"].get(environment) or {}).get("epss_threshold")
+        doc["environments"].setdefault(environment, {})["epss_threshold"] = value
         scope = f"environments.{environment}"
     else:
-        before = doc["default"]["threshold"]
-        doc["default"]["threshold"] = value
+        before = doc["default"]["epss_threshold"]
+        doc["default"]["epss_threshold"] = value
         scope = "default"
-    doc["history"].append({"at": at or now_iso(), "by": by, "scope": scope, "field": "threshold", "from": before, "to": value})
+    doc["history"].append({"at": at or now_iso(), "by": by, "scope": scope, "field": "epss_threshold", "from": before, "to": value})
     save_grading(vault, project, doc)
     return doc
+
+
+def kev_listed(m: dict, record: dict, kev_ids: set[str] | None) -> list[str]:
+    """Which of the record's vulnerabilities are on KEV — for a bundled notice, the ones that make it urgent."""
+    if not kev_ids:
+        return []
+    seen, out = set(), []
+    for i in [m.get("vuln_id"), record.get("vuln_id"), *(record.get("aliases") or [])]:
+        if i and i in kev_ids and i not in seen:
+            seen.add(i)
+            out.append(i)
+    return out
 
 
 def severity(record: dict, order=DEFAULT["severity_order"]) -> tuple[float | None, str | None]:
@@ -101,31 +138,42 @@ def accepted_expired(accepted: list[dict], target_ref: str, vuln_id: str, day: s
     return max(ends) if ends else None
 
 
-def grade_match(m: dict, record: dict, gdoc: dict, accepted: list[dict], day: str) -> dict:
+def grade_match(m: dict, record: dict, gdoc: dict, accepted: list[dict], day: str, kev_ids: set[str] | None = None) -> dict:
     """Adds grade · reason · severity · severity_from · threshold · sort_key to a match (returns a new dict)."""
     out = dict(m)
     env = (m.get("detail") or {}).get("environment") or m["target_ref"].split("/")[1] if m["target_ref"].count("/") >= 2 else None
     thr, thr_from = threshold_for(gdoc, env)
     sev, sev_from = severity(record, gdoc["default"].get("severity_order") or DEFAULT["severity_order"])
     kev = bool(record.get("kev"))
-    epss = record.get("epss") or 0.0
+    epss = record.get("epss")
+    label = str(record.get("severity_label") or "").lower()
+    high = float(gdoc["default"].get("severity_high") or DEFAULT["severity_high"])
+    critical = sev is not None and sev >= high
+    shown = (f" · {sev_from} {sev}" if sev is not None else (f" · label {label}" if label else ""))   # severity is shown beside the reason
     out.update({"severity": sev, "severity_from": sev_from, "threshold": thr, "threshold_from": thr_from,
-                "sort_key": [1 if kev else 0, float(epss), sev or 0.0, 0.0]})
+                "sort_key": [1 if kev else 0, float(epss or 0.0), sev or 0.0, 0.0]})
     until = accepted_until(accepted, m["target_ref"], m["vuln_id"], day)
     if m.get("version_in_range") is False:
         out.update(grade="filtered", reason="out-of-range")
     elif until:
         out.update(grade="filtered", reason=f"accepted-risk until {until}")
     elif (m.get("detail") or {}).get("not_running"):
-        out.update(grade="advisory", reason=f"installed-not-running (실행 커널 {(m.get('detail') or {}).get('running_kernel')}) · " + (f"{sev_from} {sev}" if sev is not None else "no-score"))
+        basis = "kev" if kev else (f"epss {epss}" if epss is not None else "no-score")
+        out.update(grade="advisory", reason=f"installed-not-running (실행 커널 {(m.get('detail') or {}).get('running_kernel')}) · {basis}{shown}")
     elif record.get("kind") in ("release", "post"):
         out.update(grade="advisory", reason="new-post" + (" security-mentioned" if record.get("security_mentioned") else ""))
-    elif sev is None:
-        out.update(grade="advisory", reason="no-score")
-    elif sev >= thr:
-        out.update(grade="urgent", reason=f"{sev_from} {sev} ≥ {thr} ({thr_from})")
+    elif kev:
+        listed = kev_listed(m, record, kev_ids)
+        names = (" " + ", ".join(listed[:3]) + (f" 외 {len(listed) - 3}" if len(listed) > 3 else "")) if listed else ""
+        out.update(grade="urgent", priority_level="P0", reason=f"kev{names}" + (f" · epss {epss}" if epss is not None else "") + shown)
+        if listed:
+            out["kev_listed"] = listed
+    elif epss is None:                                                 # unknown EPSS: P4 whatever the severity (DEC-2026-11-10-05)
+        out.update(grade="advisory", priority_level="P4", reason="no-score" + shown)
+    elif float(epss) >= thr:
+        out.update(grade="urgent", priority_level="P1" if critical else "P2", reason=f"epss {epss} ≥ {thr} ({thr_from}){shown}")
     else:
-        out.update(grade="advisory", reason=f"{sev_from} {sev} < {thr} ({thr_from})" + (" kev" if kev else ""))
+        out.update(grade="advisory", priority_level="P3" if critical else "P4", reason=f"epss {epss} < {thr} ({thr_from}){shown}")
     if m.get("version_in_range") is None and out["grade"] != "filtered":
         out["reason"] += " · version-unknown"
     exp = accepted_expired(accepted, m["target_ref"], m["vuln_id"], day)
@@ -140,19 +188,24 @@ def run(vault: Path, day: date, store: Store | None = None) -> dict:
     d = day.isoformat()
     matches = store.matches_on(d)
     gdocs, accepted = {}, {}
-    graded = []
+    kev_ids = store.kev_set()
+    graded, unused = [], []
     for m in matches:
         project = m["target_ref"].split("/")[0]
         if project not in gdocs:
             gdocs[project] = load_grading(vault, project)
             accepted[project] = load_accepted(vault, project)
+            unused += [{"project": project, "scope": s, "value": v} for s, v in legacy_thresholds(gdocs[project])]
         rec = store.record(m["record_id"]) or {}
-        graded.append(grade_match(m, rec, gdocs[project], accepted[project], d))
-    graded.sort(key=lambda g: ({"urgent": 0, "advisory": 1, "filtered": 2}[g["grade"]], [-x for x in g["sort_key"]]))
+        graded.append(grade_match(m, rec, gdocs[project], accepted[project], d, kev_ids))
+    graded.sort(key=lambda g: ({"urgent": 0, "advisory": 1, "filtered": 2}[g["grade"]],
+                               LEVELS.index(g["priority_level"]) if g.get("priority_level") in LEVELS else len(LEVELS),
+                               [-x for x in g["sort_key"]]))
     store.replace_matches(d, graded)
     counts = {"urgent": sum(g["grade"] == "urgent" for g in graded), "advisory": sum(g["grade"] == "advisory" for g in graded),
-              "filtered": sum(g["grade"] == "filtered" for g in graded), "no_score": sum(g.get("reason", "").startswith("no-score") for g in graded)}
-    res = {"day": d, "matches": graded, "counts": counts}
+              "filtered": sum(g["grade"] == "filtered" for g in graded), "no_score": sum(g.get("reason", "").startswith("no-score") for g in graded),
+              "levels": {lv: sum(g.get("priority_level") == lv and g["grade"] != "filtered" for g in graded) for lv in LEVELS}}
+    res = {"day": d, "matches": graded, "counts": counts, "unused_settings": unused}
     if own:
         store.close()
     return res
@@ -165,7 +218,7 @@ def main(argv: list[str]) -> int:
     gr = sub.add_parser("grading")
     gsub = gr.add_subparsers(dest="sub", required=True)
     sh = gsub.add_parser("show"); sh.add_argument("--project", required=True)
-    st = gsub.add_parser("set"); st.add_argument("--project", required=True); st.add_argument("--env"); st.add_argument("field", choices=["threshold"])
+    st = gsub.add_parser("set"); st.add_argument("--project", required=True); st.add_argument("--env"); st.add_argument("field", choices=["epss_threshold"])
     st.add_argument("value", type=float); st.add_argument("--by", required=True)
     a = ap.parse_args(argv)
     from kb import vault_root
@@ -177,9 +230,13 @@ def main(argv: list[str]) -> int:
         if a.sub == "show":
             print(yaml.safe_dump(load_grading(vault, a.project), allow_unicode=True, sort_keys=False))
             return 0
-        doc = set_threshold(vault, a.project, a.value, a.by, a.env)
+        try:
+            doc = set_threshold(vault, a.project, a.value, a.by, a.env)
+        except ValueError as e:
+            print(str(e), file=sys.stderr)
+            return 2
         h = doc["history"][-1]
-        print(f"{a.project} {h['scope']}.threshold {h['from']} → {h['to']} (by {a.by}, {h['at']}) → {grading_path(vault, a.project).relative_to(vault)}")
+        print(f"{a.project} {h['scope']}.epss_threshold {h['from']} → {h['to']} (by {a.by}, {h['at']}) → {grading_path(vault, a.project).relative_to(vault)}")
         return 0
     day = a.date or date.today()
     store = Store(store_path(vault))
@@ -195,5 +252,7 @@ def main(argv: list[str]) -> int:
     finally:
         store.close()
     c = res["counts"]
+    for u in res.get("unused_settings", []):
+        print(f"쓰이지 않는 설정: {u['project']} {u['scope']}.threshold {u['value']} — CVSS 문턱은 등급을 가르지 않는다(DEC-2026-11-10-02). epss_threshold 를 쓴다", file=sys.stderr)
     print(f"판정 {res['day']}: 긴급 {c['urgent']} · 권고 {c['advisory']} (점수 없음 {c['no_score']}) · 걸러냄 {c['filtered']} → {p.relative_to(vault)}")
     return 0

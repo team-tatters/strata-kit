@@ -1,0 +1,26 @@
+#!/bin/sh
+# Stands in front of the real go command while the generator runs. It lets
+# through the calls that only list modules and packages, writes every call to
+# a log, and refuses the rest: nothing of the repository is built or run.
+#   SBOM_GO_REAL  the real go binary        SBOM_GO_LOG  the file calls are written to
+refuse() {
+  printf 'REFUSED %s\n' "$*" >> "$SBOM_GO_LOG"
+  echo "go $*: refused, only listing is allowed here" >&2
+  exit 97
+}
+case "$1" in
+  list)
+    for arg in "$@"; do
+      case "$arg" in
+        -export|-compiled|-test|-toolexec*|-exec*|-overlay*) refuse "$@" ;;
+      esac
+    done
+    ;;
+  mod)
+    [ "$2" = "graph" ] || refuse "$@"
+    ;;
+  env|version) ;;
+  *) refuse "$@" ;;
+esac
+printf '%s\n' "$*" >> "$SBOM_GO_LOG"
+exec "$SBOM_GO_REAL" "$@"

@@ -17,9 +17,13 @@ OS_SOURCE = {"ubuntu": "ubuntu-usn", "debian": "debian-tracker", "alpine": "alpi
 
 
 def split_image(ref: str) -> tuple[str, str, bool]:
-    """'repo/name:tag' | 'repo/name@sha256:…' | 'name' → (repo, version, floating)."""
+    """'repo/name:tag' | 'repo/name@sha256:…' | 'repo/name:tag@sha256:…' | 'name' → (repo, version, floating).
+    A reference with both a tag and a digest is pinned by the digest and named by the tag: the tag is the version."""
     if "@" in ref:
         repo, digest = ref.split("@", 1)
+        if ":" in repo.rsplit("/", 1)[-1]:
+            repo, tag = repo.rsplit(":", 1)
+            return repo, tag, False
         return repo, digest, False
     last = ref.rsplit("/", 1)[-1]
     if ":" in last:
@@ -40,11 +44,17 @@ def os_items(os_spec: dict | None, environment: str) -> list[dict]:
     return out
 
 
-def package_items(path: Path, environment: str, os_spec: dict | None) -> list[dict]:
-    """dpkg-query -W -f='${Package} ${Version}\\n' → package items; purl pkg:deb/ubuntu/<name>@<version>?distro=<codename>."""
+def deb_items(pairs, environment: str, os_spec: dict | None, file: str) -> list[dict]:
+    """(name, version) pairs of a dpkg system → package items; purl pkg:deb/<vendor>/<name>@<version>?distro=<codename>."""
     distro = (os_spec or {}).get("codename") or "unknown"
     vendor = str((os_spec or {}).get("name", "debian")).lower()
-    out = []
+    return [item(name, ver, environment, "package", OS_SOURCE.get(vendor, "none"), f"pkg:deb/{vendor}/{name}@{ver}?distro={distro}",
+                 codename=distro, file=file) for name, ver in pairs]
+
+
+def package_items(path: Path, environment: str, os_spec: dict | None) -> list[dict]:
+    """dpkg-query -W -f='${Package} ${Version}\\n' → package items (deb_items)."""
+    pairs = []
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
@@ -52,10 +62,18 @@ def package_items(path: Path, environment: str, os_spec: dict | None) -> list[di
         parts = line.split()
         if len(parts) < 2:
             continue
-        name, ver = parts[0], parts[1]
-        out.append(item(name, ver, environment, "package", OS_SOURCE.get(vendor, "none"), f"pkg:deb/{vendor}/{name}@{ver}?distro={distro}",
-                        codename=distro, file=Path(path).name))
-    return out
+        pairs.append((parts[0], parts[1]))
+    return deb_items(pairs, environment, os_spec, Path(path).name)
+
+
+def image_item(name: str, ref: str, environment: str, project: str, links: dict, prefixes: tuple, file: str, **extra) -> dict:
+    """One running service and its image reference → an image item: the manual link registered for
+    project/environment/name is its source, an internal registry prefix makes it our own build, else it is blind."""
+    repo, version, floating = split_image(str(ref))
+    link = links.get(f"{project}/{environment}/{name}")
+    internal = bool(prefixes) and repo.startswith(prefixes)
+    return item(name, version, environment, "image", link or ("internal-build" if internal else "none"), "none", image=repo, file=file,
+                blind_candidate=not link and not internal, floating_tag=floating, **extra)
 
 
 def generate(paths: list[Path], environment: str, project: str, os_spec: dict | None = None, manual_links: dict | None = None,
@@ -71,10 +89,6 @@ def generate(paths: list[Path], environment: str, project: str, os_spec: dict | 
             ref = (spec or {}).get("image")
             if not ref:
                 continue
-            repo, version, floating = split_image(str(ref))
-            link = links.get(f"{project}/{environment}/{svc}")
-            internal = bool(prefixes) and repo.startswith(prefixes)
             extra = {k: spec[k] for k in ("exposed", "note") if isinstance(spec, dict) and spec.get(k)}
-            out.append(item(svc, version, environment, "image", link or ("internal-build" if internal else "none"), "none", image=repo, file=Path(p).name,
-                            blind_candidate=not link and not internal, floating_tag=floating, **extra))
+            out.append(image_item(svc, str(ref), environment, project, links, prefixes, Path(p).name, **extra))
     return out

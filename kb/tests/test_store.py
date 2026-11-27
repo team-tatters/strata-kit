@@ -95,6 +95,25 @@ class StoreTest(unittest.TestCase):
         self.assertEqual([h.node.id for h in self.s.search_text("auth")], ["doc:a"])             # tags column indexed
         self.assertEqual([h.node.id for h in self.s.search_text("Intro")], ["doc:a"])            # heading column indexed
 
+    def test_hybrid_puts_the_chunk_that_has_the_word_above_vector_only_hits(self):
+        # a query of one word: the chunk that has it leads, whatever the vector ranking prefers (2026-11-20 —
+        # with dense weighted above fts, the vector ranking's first hits stood above every chunk with the word)
+        from kb.store import text_hash
+        self.s.put_nodes([Node("doc:w", "doc", project="p"), Node("doc:x", "doc", project="p"),
+                          Node("doc:y", "doc", project="p"), Node("doc:z", "doc", project="p")])
+        cw, cx, cy, cz = (Chunk("doc:w", 0, "the applique box of the sidebar"), Chunk("doc:x", 0, "arm instances"),
+                          Chunk("doc:y", 0, "dockerfile layers"), Chunk("doc:z", 0, "bedrock models"))
+        self.s.put_chunks([cw, cx, cy, cz])
+        self.s.put_embeddings("m", [(text_hash(cw), [0, 0, 0, 1]), (text_hash(cx), [1, 0, 0, 0]),
+                                    (text_hash(cy), [0.9, 0.1, 0, 0]), (text_hash(cz), [0.8, 0.2, 0, 0])])
+        # depth=1 keeps each ranking to two candidates, so the chunk with the word is outside the vector ranking's
+        # candidates, as it is in a vault of thousands of chunks
+        hyb = self.s.search_hybrid("applique", [1, 0, 0, 0], limit=2, depth=1)
+        self.assertEqual([h.node.id for h in hyb], ["doc:w", "doc:x"])            # the word first, then the nearest vector
+        # the weights before put the vector ranking's two first hits above it
+        old = self.s.search_hybrid("applique", [1, 0, 0, 0], limit=2, depth=1, fts_weight=0.5, dense_weight=1.0)
+        self.assertEqual([h.node.id for h in old], ["doc:x", "doc:y"])
+
     def test_embeddings_cache_vector_and_hybrid_search(self):
         import numpy as np
         from kb.store import text_hash

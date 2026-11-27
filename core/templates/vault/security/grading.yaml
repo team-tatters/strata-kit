@@ -1,9 +1,11 @@
-# 등급 설정 — 저장소(프로젝트) 단위 기본값 + 환경 덮어쓰기 (DEC-2026-11-03-02·04). 바꾸는 명령: python3 -m kb security grading set --project P [--env E] threshold 8.0 --by NAME
-# 등급은 긴급(urgent)·권고(advisory) 둘. urgent ⇔ 기술 심각도(cvss_v4 → cvss_v3 → cna → vendor 중 첫 값) ≥ threshold. 악용 확인(KEV)은 정렬에만 쓴다.
+# 등급 설정 — 저장소(프로젝트) 단위 기본값 + 환경 덮어쓰기 (DEC-2026-11-10-02·03, DEC-2026-11-03-04). 바꾸는 명령: python3 -m kb security grading set --project P [--env E] epss_threshold 0.05 --by NAME
+# 우선순위(DEC-2026-11-10-05): P0 KEV 등재 · P1 EPSS ≥ 문턱이고 심각도 ≥ severity_high · P2 EPSS ≥ 문턱 · P3 심각도만 높음 · P4 그 밖. EPSS 를 알 수 없는 항목은 심각도와 무관하게 P4. P0~P2 가 긴급, P3~P4 가 권고.
+# 등급은 긴급(urgent)·권고(advisory) 둘. urgent ⇔ 악용 확인 목록(KEV) 등재 또는 EPSS ≥ epss_threshold. 기술 심각도(cvss_v4 → cvss_v3 → cna → vendor 중 첫 값)는 등급을 가르지 않고 함께 보이며 정렬의 동률을 가른다.
 version: "0.1"
 default:
-  threshold: 9.0
+  epss_threshold: 0.1
+  severity_high: 9.0     # 우선순위 P1·P3 을 가르는 기술 심각도
   severity_order: [cvss_v4, cvss_v3, cna, vendor]
-  due_days: {kev: 3, urgent: 14}
-environments: {}        # 예) prod: {threshold: 8.5}
+  due_days: {P0: 2, P1: 5, P2: 10, kev: 3, urgent: 14}   # 오더의 기한 — 그 안에 패치하거나 사유·기한을 적어 수용한다. kev·urgent 는 우선순위가 없는 오더용
+environments: {}        # 예) prod: {epss_threshold: 0.05}
 history: []             # 명령이 적는다: {at, by, scope, field, from, to}

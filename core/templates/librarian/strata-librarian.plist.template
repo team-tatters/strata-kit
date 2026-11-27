@@ -16,6 +16,7 @@
     <key>STRATA_KIT</key><string>{KIT}</string>
     <key>STRATA_VAULT</key><string>{VAULT}</string>
     <key>LIBRARIAN_PROJECTS</key><string>{PROJECTS}</string>
+    <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
   </dict>
   <key>StartCalendarInterval</key>
   <dict>

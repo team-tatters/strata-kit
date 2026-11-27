@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 SIX = ("name", "version", "environment", "kind", "source", "identifier")
-ECOSYSTEM_SOURCE = {"npm": "osv", "pypi": "osv", "golang": "osv", "maven": "osv", "cratesio": "osv"}
+ECOSYSTEM_SOURCE = {"npm": "osv", "pypi": "osv", "golang": "osv", "maven": "osv", "cratesio": "osv",
+                    "cargo": "osv"}   # cargo is the purl type CycloneDX files carry for crates.io
 
 
 def item(name: str, version: str, environment: str, kind: str, source: str, identifier: str, **extra) -> dict:

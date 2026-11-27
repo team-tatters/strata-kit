@@ -22,7 +22,7 @@ D1, D2 = "2026-11-03", "2026-11-04"
 
 def m(day, target, vuln, rid, grade, sev=9.8):
     return {"id": f"{day}:{target}|{vuln}", "target_ref": target, "record_id": rid, "vuln_id": vuln, "matched_by": "identifier", "version_in_range": True,
-            "grade": grade, "reason": f"cvss_v3 {sev} ≥ 9.0 (default)", "severity": sev, "severity_from": "cvss_v3", "threshold": 9.0,
+            "grade": grade, "reason": f"epss 0.5 ≥ 0.1 (default) · cvss_v3 {sev}", "severity": sev, "severity_from": "cvss_v3", "threshold": 0.1,
             "sort_key": [0, 0.1, sev, 0], "detail": {"target_version": "1.0", "fixed": "1.1"}}
 
 

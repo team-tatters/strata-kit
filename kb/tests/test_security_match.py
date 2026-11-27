@@ -152,3 +152,37 @@ class MultiRangeTest(unittest.TestCase):
     def test_fixed_version_stays_out(self):
         out = M.match_items([item("next", "15.5.28", "library", identifier="pkg:npm/next@15.5.28", source="osv")], [self.REC], {}, DAY)["matches"]
         self.assertEqual([m["version_in_range"] for m in out], [False])
+
+
+class DepthTest(unittest.TestCase):
+    """Order 2026.11.11-01 task-05: a match line carries the item's depth and, for a transitive item, the direct
+    dependencies that pull it in. The fields come after the existing ones and are absent when the item has none, so a
+    reader of older records (Quilt's Patches surface) sees what it saw before."""
+
+    REC = record("osv:X", "vuln", "ecosystem", "osv", vuln_id="CVE-X", affected=[{"kind": "purl", "identifier": "pkg:npm/left-pad", "ecosystem": "npm", "introduced": "0", "fixed": "1.3.0"}])
+    REC2 = record("osv:Y", "vuln", "ecosystem", "osv", vuln_id="CVE-Y", affected=[{"kind": "purl", "identifier": "pkg:npm/left-pad", "ecosystem": "npm", "introduced": "0", "fixed": "1.2.0"}])
+
+    def one(self, **extra):
+        return M.match_items([item("left-pad", "1.0.0", "library", "pkg:npm/left-pad@1.0.0", "osv", **extra)], [self.REC, self.REC2], {}, DAY)["matches"]
+
+    def test_transitive_item_gives_depth_and_every_via(self):
+        via = [f"direct-{n}" for n in range(8)]
+        out = self.one(depth="transitive", via=via)
+        self.assertEqual([m["detail"]["depth"] for m in out], ["transitive", "transitive"])
+        self.assertEqual(out[0]["detail"]["via"], via)                                    # all of them, however many
+        self.assertEqual(list(out[0]["detail"]), ["target_version", "kind", "identifier", "introduced", "fixed", "depth", "via"])
+        import yaml
+        self.assertNotIn("&id", yaml.safe_dump({"matches": out}))                         # one item, two matches: no YAML alias
+
+    def test_direct_and_unknown_have_depth_without_via(self):
+        for depth in ("direct", "unknown"):
+            d = self.one(depth=depth)[0]["detail"]
+            self.assertEqual(d["depth"], depth)
+            self.assertNotIn("via", d)
+
+    def test_item_without_depth_gives_the_line_it_gave_before(self):
+        d = self.one()[0]["detail"]
+        self.assertEqual(d, {"target_version": "1.0.0", "kind": "library", "identifier": "pkg:npm/left-pad", "introduced": "0", "fixed": "1.3.0"})
+        self.assertEqual(list(d), ["target_version", "kind", "identifier", "introduced", "fixed"])
+        deb = M.match_items([item("curl", "8.5.0-2ubuntu10.16", "package", "pkg:deb/ubuntu/curl@8.5.0-2ubuntu10.16?distro=noble", "ubuntu-usn", codename="noble")], RECORDS, {}, DAY)["matches"]
+        self.assertEqual(list(deb[0]["detail"]), ["target_version", "kind", "identifier", "fixed"])

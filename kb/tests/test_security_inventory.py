@@ -73,6 +73,33 @@ class GeneratorsTest(unittest.TestCase):
         self.assertEqual(n["spring-core"]["identifier"], "pkg:maven/org.springframework/spring-core@6.1.14")
         self.assertEqual(n["jackson-databind"]["identifier"], "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.17.2")
 
+    def test_sbom_internal_group_has_no_identifier_and_is_not_blind(self):
+        """Our own modules (registry internal_group_prefixes) must never be asked about at an outside source."""
+        import json, tempfile
+        from kb.security import match as M
+        with tempfile.TemporaryDirectory() as d:
+            a, b = Path(d) / "svc-a.cdx.json", Path(d) / "svc-b.cdx.json"
+            ours = {"group": "io.example.internal", "name": "commons", "version": "1.0.0", "purl": "pkg:maven/io.example.internal/commons@1.0.0"}
+            core = {"group": "org.springframework", "name": "spring-core", "version": "6.1.14", "purl": "pkg:maven/org.springframework/spring-core@6.1.14"}
+            a.write_text(json.dumps({"components": [ours, core]}), encoding="utf-8")
+            b.write_text(json.dumps({"components": [ours, core, {"group": "io.examples", "name": "other", "version": "2.0", "purl": "pkg:maven/io.examples/other@2.0"}]}), encoding="utf-8")
+            items = L.generate([a, b], "maven", "repo", internal_groups=["io.example.internal"])
+            plain = L.generate([a, b], "maven", "repo")
+        n = by_name(items)
+        self.assertEqual(len(items), 3)                                    # merged across the two files
+        self.assertEqual(n["commons"]["identifier"], "none")
+        self.assertEqual(n["commons"]["source"], "internal-build")
+        self.assertTrue(n["commons"]["internal"])
+        self.assertEqual(n["commons"]["files"], ["svc-a.cdx.json", "svc-b.cdx.json"])
+        self.assertEqual(n["other"]["identifier"], "pkg:maven/io.examples/other@2.0")   # prefix of another group is not ours
+        asked = sorted(str(i["identifier"]) for i in items if str(i["identifier"]).startswith("pkg:"))   # collect's rule
+        self.assertEqual(asked, ["pkg:maven/io.examples/other@2.0", "pkg:maven/org.springframework/spring-core@6.1.14"])
+        self.assertIn("pkg:maven/io.example.internal/commons@1.0.0", [i["identifier"] for i in plain])   # without the rule it is asked
+        for i in items:
+            i["target_ref"] = f"p/repo/{i['name']}"
+        res = M.match_items(items, [], {}, "2026-11-10")
+        self.assertNotIn("p/repo/commons", [b["target_ref"] for b in res["blind_targets"]])
+
     def test_compose_images_tags_digests_links_and_blind_candidates(self):
         links = {"infra/dev-server/traefik": "github-releases:traefik/traefik", "infra/dev-server/portainer": "github-releases:portainer/portainer"}
         items = C.generate([FIX / "compose.yml"], "dev-server", "infra", os_spec={"name": "ubuntu", "version": "24.04"}, manual_links=links)

@@ -1,0 +1,14 @@
+{
+  "version": 1, "source": "quilt", "piece": "rpm-server",
+  "occurred_at": "2026-11-10T03:00:00Z", "received_at": "2026-11-10T03:00:02Z",
+  "os": {"id": "rocky", "version_id": "9.6", "codename": "", "pretty_name": "Rocky Linux 9.6 (Blue Onyx)", "kernel": "5.14.0-570.el9.x86_64", "arch": "x86_64"},
+  "package_manager": "rpm",
+  "packages": [
+    {"name": "openssl", "version": "1:3.2.2-6.el9_5.1", "arch": "x86_64"},
+    {"name": "curl", "version": "7.76.1-31.el9", "arch": "x86_64"},
+    {"name": "glibc", "version": "2.34-168.el9_6.14", "arch": "x86_64"}
+  ],
+  "containers_readable": false, "containers_reason": "docker not found",
+  "images": [], "containers": [],
+  "omitted": ["container command", "container env", "container labels", "mounts"]
+}

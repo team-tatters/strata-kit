@@ -24,7 +24,7 @@ D1, D2, D3 = "2026-11-03", "2026-11-04", "2026-11-05"
 
 def m(day, target, vuln, rid, grade="urgent", sev=9.8, version="5.3", fixed="5.3.1"):
     return {"id": f"{day}:{target}|{vuln}", "target_ref": target, "record_id": rid, "vuln_id": vuln, "matched_by": "identifier", "version_in_range": True,
-            "grade": grade, "reason": f"cvss_v3 {sev} ≥ 9.0 (default)", "severity": sev, "severity_from": "cvss_v3", "threshold": 9.0,
+            "grade": grade, "reason": f"epss 0.5 ≥ 0.1 (default) · cvss_v3 {sev}", "severity": sev, "severity_from": "cvss_v3", "threshold": 0.1,
             "sort_key": [0, 0.1, sev, 0], "detail": {"target_version": version, "fixed": fixed}}
 
 
@@ -51,7 +51,7 @@ class PatchCloseTest(unittest.TestCase):
             record("osv:X", "vuln", "ecosystem", "osv", vuln_id="CVE-2020-1747", title="pyyaml", source_url="https://osv/X", scores={"cvss_v3": 9.8, "cvss_v4": None, "cna": None, "vendor": None}),
             record("github-advisories:GHSA-t", "vuln", "ecosystem", "github-advisories", vuln_id="GHSA-t", title="traefik thing", scores={"cvss_v3": None, "cvss_v4": None, "cna": None, "vendor": 9.3}),
             record("github-releases:traefik/traefik:v3.7.17", "release", "os-vendor", "github-releases", version="v3.7.17", published="2026-10-30"),
-            record("ubuntu-usn:USN-1", "vuln", "os-vendor", "ubuntu-usn", vuln_id="USN-1", title="curl", scores={"cvss_v3": 9.8, "cvss_v4": None, "cna": None, "vendor": None}),
+            record("ubuntu-usn:USN-1", "vuln", "os-vendor", "ubuntu-usn", vuln_id="USN-1", title="curl", kev=True, scores={"cvss_v3": 9.8, "cvss_v4": None, "cna": None, "vendor": None}),
         ], collected_at=D1 + "T08:00:00")
         rows = [m(D1, "demo/repo/pyyaml", "CVE-2020-1747", "osv:X"), m(D1, "infra/dev/traefik", "GHSA-t", "github-advisories:GHSA-t", version="v3.7.16", fixed=None),
                 m(D1, "infra/dev/curl", "USN-1", "ubuntu-usn:USN-1", version="8.5.0-2ubuntu10.11", fixed="8.5.0-2ubuntu10.16")]

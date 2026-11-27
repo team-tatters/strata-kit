@@ -1,0 +1,7 @@
+# 손으로 넣던 입력의 모양(compose 정제본) — dev.snapshot.json 과 같은 서버를 적은 짝
+services:
+  traefik: {image: "traefik:v3.7.17"}
+  portainer: {image: "portainer/portainer-ce:2.45.3"}
+  api: {image: "ghcr.io/acme/api:1.4.2"}
+  redis: {image: "redis@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}
+  dashboard: {image: "grafana/grafana"}

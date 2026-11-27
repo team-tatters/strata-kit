@@ -633,12 +633,17 @@ class SqliteStore:
         return [(r["id"], r["node_id"], r["seq"], r["rank"], r["snippet"]) for r in self.conn.execute(sql, args)]
 
     def search_hybrid(self, text: str, embedding, *, limit: int = 20, kind: str | None = None, project: str | None = None,
-                      k: int = 20, depth: int = 5, fts_weight: float = 0.5, dense_weight: float = 1.0,
+                      k: int = 20, depth: int = 5, fts_weight: float = 1.0, dense_weight: float = 0.5,
                       knowledge_only: bool = False) -> list[Hit]:
         """Reciprocal-rank fusion of the FTS ranking and the vector ranking (each taken to limit*depth).
-        Defaults k=20, fts 0.5 · dense 1.0 came out best on the vault's 34-query set (2026-10-28: recall@5 0.85
-        vs dense alone 0.82, fts-any 0.67). Hit.rank is the negative RRF score (smaller is better). Falls back to
-        FTS alone when no vectors exist."""
+        Defaults k=20, fts 1.0 · dense 0.5: the word ranking leads and the vector ranking breaks its ties and adds
+        what the words miss. Measured on the vault (2026-11-20) with the 54 sentence-shaped queries of
+        _meta/search-eval.yaml and 22 one- or two-word queries: recall@5 0.86 and 1.00, against 0.74 and 0.64
+        with the weights before (fts 0.5 · dense 1.0, chosen 2026-10-28 on 34 queries, before the index dropped
+        Korean endings and fts-any passed dense: 0.82 against 0.71 at @5 now). With dense ahead, a query of one
+        word put the vector ranking's first hits above every chunk that has the word, since a single word gives
+        the encoder little to go on. dense 0.35 to 0.75 score within 0.01 of each other; k=60 scores lower.
+        Hit.rank is the negative RRF score (smaller is better). Falls back to FTS alone when no vectors exist."""
         pool = max(limit * depth, limit)
         fts = self._fts_ranked(text, pool, kind, project, any_terms=True, knowledge_only=knowledge_only)   # any term counts, bm25 ranks
         try:

@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS matches (
 CREATE INDEX IF NOT EXISTS matches_day ON matches(day);
 CREATE TABLE IF NOT EXISTS first_seen (
   pair TEXT PRIMARY KEY, target_ref TEXT NOT NULL, vuln_id TEXT NOT NULL, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL,
-  closed TEXT, order_ref TEXT);
+  closed TEXT, order_ref TEXT, closed_noted TEXT);
 CREATE TABLE IF NOT EXISTS runs (day TEXT PRIMARY KEY, started TEXT, finished TEXT, layers TEXT, counts TEXT, note_path TEXT);
 """
 JSON_COLS = ("aliases", "affected", "scores", "filled_from", "mentions")
@@ -40,6 +40,11 @@ class Store:
         self.db = sqlite3.connect(str(path))
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        # closed_noted: the day whose note showed the closed pair. A store made before the column existed gets it empty,
+        # so a pair closed earlier shows once in the next note.
+        if "closed_noted" not in {c[1] for c in self.db.execute("PRAGMA table_info(first_seen)")}:
+            self.db.execute("ALTER TABLE first_seen ADD COLUMN closed_noted TEXT")
+            self.db.commit()
 
     def close(self):
         self.db.close()
@@ -142,7 +147,13 @@ class Store:
         return {r["pair"]: dict(r) for r in self.db.execute("SELECT * FROM first_seen")}
 
     def set_closed(self, target_ref: str, vuln_id: str, day: str | None, order_ref: str | None = None) -> None:
-        self.db.execute("UPDATE first_seen SET closed=?, order_ref=COALESCE(?, order_ref) WHERE pair=?", (day, order_ref, f"{target_ref}|{vuln_id}"))
+        self.db.execute("UPDATE first_seen SET closed=?, closed_noted=NULL, order_ref=COALESCE(?, order_ref) WHERE pair=?",
+                        (day, order_ref, f"{target_ref}|{vuln_id}"))
+        self.db.commit()
+
+    def set_closed_noted(self, pairs: list[str], day: str) -> None:
+        """Record that the note of `day` showed these closed pairs, so the next note does not show them again."""
+        self.db.executemany("UPDATE first_seen SET closed_noted=? WHERE pair=?", [(day, p) for p in pairs])
         self.db.commit()
 
     def set_order_ref(self, target_ref: str, vuln_id: str, order_ref: str) -> None:

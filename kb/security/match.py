@@ -56,7 +56,19 @@ def range_text_holds(version: str, text: str) -> bool | None:
 def _m(day: str, item: dict, rec: dict, how: str, in_r, **detail) -> dict:
     vid = rec.get("vuln_id") or rec["id"]
     return {"id": f"{day}:{item['target_ref']}|{vid}", "day": day, "target_ref": item["target_ref"], "record_id": rec["id"], "vuln_id": vid,
-            "matched_by": how, "version_in_range": in_r, "detail": {"target_version": item.get("version"), "kind": item.get("kind"), **detail}}
+            "matched_by": how, "version_in_range": in_r, "detail": {"target_version": item.get("version"), "kind": item.get("kind"), **detail, **_depth_of(item)}}
+
+
+def _depth_of(item: dict) -> dict:
+    """The item's depth (direct | transitive | unknown) and, for a transitive one, the direct dependencies that pull it
+    in — so the note can put direct dependencies first and name what to raise. Added after the existing detail fields and
+    left out when the item has none (server packages, images, inventories written before the SBOM reader)."""
+    out = {}
+    if item.get("depth"):
+        out["depth"] = str(item["depth"])
+    if item.get("via"):
+        out["via"] = [str(v) for v in item["via"]]      # a copy per match: a shared list would be written as a YAML alias
+    return out
 
 
 def match_items(items: list[dict], records: list[dict], manual_links: dict[str, str], day: str, since: str | None = None) -> dict:
@@ -137,8 +149,10 @@ def match_items(items: list[dict], records: list[dict], manual_links: dict[str, 
                     out.append(_m(day, it, r, "vendor-notice", None, update=r.get("version"), new_post=True))
                     matched_any = True
         has_eye = ident != "none" or link or (it.get("source") not in (None, "none", "")) or it.get("kind") == "os" and str(it.get("name", "")).lower() in ("macos", "windows", "ubuntu")
-        if not has_eye and it.get("source") != "internal-build":
-            blind.append({"target_ref": it["target_ref"], "kind": it.get("kind"), "version": it.get("version"), "reason": "식별자도 수동 연결도 없음"})
+        # rollup: 이 항목은 같은 대상의 묶음 줄(예: rpm 패키지 전체) 한 줄로 드러난다 — 항목마다 줄을 내지 않는다(오더 2026.11.10-02)
+        if not has_eye and it.get("source") != "internal-build" and not it.get("rollup"):
+            blind.append({"target_ref": it["target_ref"], "kind": it.get("kind"), "version": it.get("version"),
+                          "reason": it.get("blind_reason") or "식별자도 수동 연결도 없음"})
     # 같은 id(날짜:대상|취약점)는 하나만 남는다. 권고 하나에 영향 구간이 여럿이거나(예: 10.0.0~15.5.24 와 16.0.0~16.3.3)
     # 같은 대상의 버전이 둘이면 결과가 여럿 생기는데, 나중 것이 앞의 것을 덮어쓰면 범위 안이 범위 밖으로 바뀐다(2026-11-04 next 누락).
     # 가장 위험한 결과를 남긴다: 범위 안 > 모름 > 범위 밖.

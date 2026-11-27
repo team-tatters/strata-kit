@@ -40,6 +40,14 @@ export default defineConfig({
       ],
       sidebar: [
         group('Getting started', '시작하기', 'getting-started'),
+        {
+          label: 'Tour', translations: { ko: '투어' },
+          items: [
+            group('Common course — shop-docs', '공통 코스 — shop-docs', 'tour/common'),
+            group('Web course — shop-web', '웹 코스 — shop-web', 'tour/web'),
+            group('API course — shop-api', 'API 코스 — shop-api', 'tour/api'),
+          ],
+        },
         group('Concepts', '개념', 'concepts'),
         group('Guides', '방법', 'guides'),
         group('Reference', '참조', 'reference'),

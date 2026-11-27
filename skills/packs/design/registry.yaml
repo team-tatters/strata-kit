@@ -3,6 +3,8 @@
 # The person's design stage, in any medium: a brief in the person's words (design.brief), and the taste and techniques it
 # leans on, kept per project or brand (design.taste, DEC-2026-11-01-10 · 11).
 # Independent of the frontend design contract; a deliverable reaches a product only through design_ref.
+# design.system (DEC-2026-11-18-01): app and tool screens built and checked against the product's own values and moves
+# (the project's Tier P design/), design principles and platform conventions — conformance, from captures and a script.
 version: '0.1'
 routes:
 - intent: design-brief
@@ -123,3 +125,77 @@ routes:
       zh: 开始一项依托这些品味条目和技法的工作
       es: empezar un trabajo que se apoye en estas líneas de gusto y técnicas
       fr: commencer un travail qui s'appuie sur ces lignes de goût et ces techniques
+- intent: design-system
+  skill: design.system
+  stage: design
+  kind: check
+  triggers:
+    en:
+    - design system
+    - design review
+    - UI review
+    - check the screens
+    - desktop app screen
+    ko:
+    - 디자인 시스템
+    - 디자인 검수
+    - UI 리뷰
+    - 화면 점검
+    - 데스크톱 앱 화면
+    ja:
+    - デザインシステム
+    - デザインレビュー
+    - UI レビュー
+    - 画面の点検
+    - デスクトップアプリの画面
+    zh:
+    - 设计系统
+    - 设计评审
+    - UI 评审
+    - 检查界面
+    - 桌面应用界面
+    es:
+    - sistema de diseño
+    - revisión de diseño
+    - revisión de UI
+    - revisar las pantallas
+    - pantalla de aplicación de escritorio
+    fr:
+    - système de design
+    - revue de design
+    - revue d'interface
+    - vérifier les écrans
+    - écran d'application de bureau
+  next:
+  - skill: strata.order
+    area: planning
+    why:
+      en: the findings become work — the order carries each one with its screen, state and evidence
+      ko: 지적이 일이 된다 — 오더가 화면·상태·증거와 함께 하나씩 싣는다
+      ja: 指摘が仕事になる — オーダーが画面・状態・証拠とともに一つずつ載せる
+      zh: 发现的问题要变成工作 — order 逐条带上界面、状态和证据
+      es: los hallazgos se convierten en trabajo — la orden lleva cada uno con su pantalla, estado y evidencia
+      fr: les constats deviennent du travail — l'ordre porte chacun avec son écran, son état et sa preuve
+    on_proposes:
+      en: send the report to the planning owner as a proposal first
+      ko: 먼저 보고를 기획 owner 에게 제안으로 보낸다
+      ja: まず報告を企画の owner に提案として送る
+      zh: 先把报告作为提案发给规划 owner
+      es: enviar primero el informe al owner de planificación como propuesta
+      fr: envoyer d'abord le rapport à l'owner de la planification comme proposition
+  - skill: design.brief
+    why:
+      en: a screen needs a direction, not a fix — start it from a brief in the person's words
+      ko: 화면에 고침이 아니라 방향이 필요하다 — 사람의 말로 쓴 브리프에서 시작한다
+      ja: 画面に要るのは直しではなく方向だ — 本人の言葉のブリーフから始める
+      zh: 界面需要的是方向而不是修补 — 从本人话语写成的简报开始
+      es: la pantalla necesita una dirección, no un arreglo — empezar por un brief en palabras de la persona
+      fr: l'écran demande une direction, pas une correction — partir d'un brief dans les mots de la personne
+  - skill: strata.review
+    why:
+      en: an independent look at the report before the findings are acted on
+      ko: 지적대로 움직이기 전에 보고를 독립적으로 본다
+      ja: 指摘に沿って動く前に報告を独立に見る
+      zh: 按发现行动之前独立检查报告
+      es: una revisión independiente del informe antes de actuar sobre los hallazgos
+      fr: un regard indépendant sur le rapport avant d'agir sur les constats

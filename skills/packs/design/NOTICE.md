@@ -26,3 +26,20 @@ does not ship, install or depend on them:
 `design.brief/data/adapters.md` condenses the person's own document "디자인 스킬: 공통 코어와 카테고리 어댑터"
 (claude.ai, 2026-11-01). The rules in it are common craft references (pyramid principle, action titles, WCAG 2.2 AA
 contrast, platform touch-target sizes); no third-party text is copied (DEC-2026-11-01-13).
+
+## design.system — principles, platform checks and structure
+
+`design.system/data/` condenses the person's own document "데스크톱 앱 · ADE 디자인 검수 스킬 설계 가이드" (2026-11-18).
+No third-party text is copied; the files restate, in the pack's own words, ideas from the sources that document names:
+
+- **Apple Human Interface Guidelines** — Design principles, Designing for macOS, and the WWDC25 sessions on the new
+  design system (https://developer.apple.com/design/human-interface-guidelines). The eight principles and the three
+  system principles are named after Apple's; the questions under them are the pack's.
+- **microsoft/vscode — design-philosophy skill** — the three layers (values, principles, moves) and the order of a
+  finding (feeling, surface, principle, move, number). Structure only; no VS Code token or text.
+- **VS Code UX Guidelines, IntelliJ Platform UI Guidelines, Fluent 2, Evil Martians' articles on developer tools** —
+  the conventions summarised in `data/platform.md`.
+
+The external skills that document lists for comparison (ehmo/platform-design-skills, raintree-technology/apple-hig-skills,
+CharlesWiltgen/axiom, sanky369/vibe-building-skills, phazurlabs/ux-ui-mastery, pbakaus/impeccable) were not read or
+copied for this pack. `scripts/lint_tokens.py` is the pack's own.

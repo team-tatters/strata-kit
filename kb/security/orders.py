@@ -43,10 +43,15 @@ def next_dir(vault: Path, project: str, day: str, vuln_id: str) -> Path:
     return d / f"{n:02d}-sec-{slug(vuln_id)}"
 
 
-def due_for(vault: Path, project: str, record: dict, day: date) -> str:
+def due_for(vault: Path, project: str, record: dict, day: date, level: str | None = None) -> str:
+    """Due date by priority level (P0 2 days · P1 5 · P2 10, DEC-2026-11-10-05) — the date by which the item is patched or
+    accepted with a reason and a term. A match without a level (a promoted advisory) keeps the older kev/urgent days."""
     g = G.load_grading(vault, project)
-    dd = g["default"].get("due_days") or {}
-    days = int(dd.get("kev", 3)) if record.get("kev") else int(dd.get("urgent", 14))
+    dd = {**G.DEFAULT["due_days"], **(g["default"].get("due_days") or {})}
+    if level in dd:
+        days = int(dd[level])
+    else:
+        days = int(dd.get("kev", 3)) if record.get("kev") else int(dd.get("urgent", 14))
     return (day + timedelta(days=days)).isoformat()
 
 
@@ -55,7 +60,7 @@ def build_order(day: str, host: str, vuln_id: str, rows: list[dict], record: dic
     return {"order": {
         "id": f"{day.replace('-', '.')}-sec-{slug(vuln_id)}", "kind": "security-patch", "title": f"{vuln_id} — {host}: {(record.get('title') or '')[:80]}",
         "date": day, "project": project, "attributed_to": project, "status": "open", "host": host, "vuln_id": vuln_id,
-        "grade": g.get("grade"), "promoted_by": promoted_by, "priority": g.get("sort_key"), "due": due,
+        "grade": g.get("grade"), "promoted_by": promoted_by, "priority": g.get("sort_key"), "priority_level": g.get("priority_level"), "due": due,
         "targets": [{"target_ref": r["target_ref"], "version": (r.get("detail") or {}).get("target_version"), "fixed": (r.get("detail") or {}).get("fixed"),
                      "match_id": r["id"]} for r in rows],
         "evidence": {"source_url": record.get("source_url"), "record_id": g["record_id"], "match_ref": f"security/matches/{day}.yaml#{g['id']}",
@@ -100,7 +105,7 @@ def create_orders(vault: Path, day: date, store: Store, only_grade: str = "urgen
             ref = str(p.relative_to(vault))
         else:
             project = to_project or DEFAULT_PROJECT
-            p = write_order(next_dir(vault, project, d, vid), build_order(d, host, vid, grp, rec, project, due_for(vault, project, rec, day), by))
+            p = write_order(next_dir(vault, project, d, vid), build_order(d, host, vid, grp, rec, project, due_for(vault, project, rec, day, grp[0].get("priority_level")), by))
             ref = str(p.relative_to(vault))
             made.append(p)
         for m in grp:

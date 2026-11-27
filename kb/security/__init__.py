@@ -6,6 +6,7 @@ runs/; what belongs to a target lives at projects/<p>/security/ — inventory/<e
 accepted-risks.yaml. The collected records live in .kb/security.sqlite (not in git).
 
   python3 -m kb security inventory [--project P --env E | --all] [--write]      order 2026.11.03-01
+  python3 -m kb security sbom make --project P [--env repo] [--ref R] [--fetch] [--force]      order 2026.11.11-01
   python3 -m kb security collect [--since D] [--layer L] [--source S] [--no-enrich]   order 2026.11.03-02
   python3 -m kb security match|grade|note [--date D] · grading show|set · daily [--commit]        order 2026.11.03-02
   python3 -m kb security order [--date D] · promote <match> --by · assign <ref> --to --by          order 2026.11.03-03
@@ -15,7 +16,7 @@ from __future__ import annotations
 
 import sys
 
-COMMANDS = {"inventory": "kb.security.inventory", "collect": "kb.security.collect", "match": "kb.security.match", "grade": "kb.security.grade", "grading": "kb.security.grade", "note": "kb.security.note", "daily": "kb.security.daily", "order": "kb.security.orders", "promote": "kb.security.orders", "assign": "kb.security.orders", "patch": "kb.security.patch", "close": "kb.security.close", "accept": "kb.security.close"}
+COMMANDS = {"inventory": "kb.security.inventory", "sbom": "kb.security.sbom", "collect": "kb.security.collect", "match": "kb.security.match", "grade": "kb.security.grade", "grading": "kb.security.grade", "note": "kb.security.note", "daily": "kb.security.daily", "order": "kb.security.orders", "promote": "kb.security.orders", "assign": "kb.security.orders", "patch": "kb.security.patch", "close": "kb.security.close", "accept": "kb.security.close"}
 
 
 def main(argv: list[str]) -> int:

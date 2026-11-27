@@ -21,9 +21,9 @@ skill:
   - security/registry.yaml (what each inventory is built from) · security/sources.yaml (four source layers, manual links)
   outputs:
   - the person's classification written back: an order (promote), an accepted risk (accept, with reason and term), a changed threshold (grading set), a manual link (sources.yaml)
-  - a refreshed inventory when the person supplies new measurements (compose, dpkg, docker ps, OS versions)
+  - a refreshed inventory when the person supplies new measurements (compose, dpkg, docker ps, OS versions), or when a read-only Quilt piece's snapshot arrives (registry kind snapshot)
   required_context:
-  - DEC-2026-11-03-02 (two grades, 9.0 default, KEV never grades; patching only under three conditions)
+  - DEC-2026-11-10-02·03·05 (two grades split by exploitation — on KEV, or EPSS at or above the threshold, 0.1 by default; priority levels P0–P4 inside them set the due date — P0 2 days, P1 5, P2 10 — by which the item is patched or accepted with a reason and a term; unknown EPSS is advisory P4 whatever the severity; patching only under three conditions, P0 included)
   - DEC-2026-11-03-03 (core skill + librarian daily job; every target; blind targets are shown, not hidden)
   - DEC-2026-11-03-04·05 (list in the vault; repository setting with environment override; file placement)
   - rec.process.confirm-before-state-change · rec.verify.evidence-not-impression · rec.data.soft-delete-only
@@ -40,7 +40,7 @@ skill:
   failure_modes:
   - 'the person pastes server output with secrets (compose environment, .env): keep only images and versions in the vault, say what was left out'
   - 'a target has no identifier and no notice place: list it as blind and ask for the notice place; do not guess a CVE match from the name'
-  - 'a candidate without any score: it stays advisory with reason no-score — do not raise it to urgent on the title'
+  - 'a candidate on no list and without EPSS: it stays advisory (P4) with reason no-score whatever its severity — show its severity and offer `promote`, do not raise the grade yourself'
   - 'the person wants it patched now: run `patch plan`, read the condition; without one of the three conditions the work ends at the order (DEC-02)'
 ```
 
@@ -58,16 +58,17 @@ Reading the note is the daily trigger. Also when something new must be watched (
 2. **Follow the link set before judging.** For each item you act on, open the record and the match in `security/matches/<day>.yaml`: which identifier matched, which range, which score and from which source (NVD, CNA, vendor), whether a value was filled from another source. Evidence: the record id and the match id.
 3. **Classify with the person.** Urgent items already have an order (the daily job made it, attributed to infra by default) — show the order and ask only about attribution (`assign`). For advisories ask: promote to an order (`promote <match> --by`), accept as a risk with reason and term (`accept ... --until --by`), or leave it in the note. Never decide alone. Evidence: the command output.
 4. **Give eyes to blind targets.** For each blind target ask the person for its notice place (a GitHub repository, a vendor page) and write it as a manual link in `security/sources.yaml`; for a repository without a lockfile, name the SBOM it needs. Evidence: the manual_links line.
-5. **Refresh the lists from measurements, never from the server.** When the person pastes `docker ps`, a compose file, `dpkg-query` output or OS versions, keep only images, versions and package names (strip environment, passwords, hashes), put the files where `security/registry.yaml` points, run `python3 -m kb security inventory --project <p> --env <e> --write` and show the difference. Evidence: the diff output.
-6. **Change a threshold only through the command.** `python3 -m kb security grading set --project <p> [--env <e>] threshold <value> --by <person>` — the history line is the record. Evidence: the history entry.
+5. **Refresh the lists from measurements, never from the server.** When the person pastes `docker ps`, a compose file, `dpkg-query` output or OS versions, keep only images, versions and package names (strip environment, passwords, hashes), put the files where `security/registry.yaml` points, run `python3 -m kb security inventory --project <p> --env <e> --write` and show the difference. A server registered with kind `snapshot` needs no pasting: its read-only Quilt piece sends the reading (OS, packages, containers), the hub writes `<env>.snapshot.json` beside the inventory and the daily run rebuilds the list from it. There, read the difference and the blind lines (`packages`, `containers` — what the piece could not read, or rpm packages with no source) instead of asking the person for measurements; you still run nothing on the server. Evidence: the diff output.
+6. **Change a threshold only through the command.** `python3 -m kb security grading set --project <p> [--env <e>] epss_threshold <value> --by <person>` — the history line is the record. Evidence: the history entry.
 7. **Patch only under a condition that holds.** `patch plan <order>` names the condition (code level · no downtime · swap within minutes · recorded acceptance). `patch run` refuses without one; the person's acceptance must be recorded in the order before a run that needs it. Evidence: the plan and the execution record in the order.
 
 ## Rationalizations
 
 | Thought | Rebuttal |
 |---|---|
-| "The title says remote code execution; I'll mark it urgent." | Grades come from scores and the recorded threshold. Without a score it is advisory with reason no-score — show it, do not raise it. |
-| "KEV lists it, so it must be urgent." | KEV orders the note; it never grades (DEC-02). Below the threshold it is advisory. |
+| "The title says remote code execution; I'll mark it urgent." | Grades come from KEV and from EPSS against the recorded threshold. Without either it is advisory with reason no-score — show it, do not raise it. |
+| "CVSS is 9.8, so it must be urgent." | CVSS is shown beside the reason; it never grades (DEC-2026-11-10-02). Urgent means on KEV, or EPSS at or above the threshold. |
+| "This notice bundles hundreds of CVEs; one KEV entry should not make it urgent." | It does: the action is one package update. The reason names which of them is listed. |
 | "I'll ssh in and check the version myself." | The agent does not enter servers. Ask the person for the command output. |
 | "The compose file has the versions — I'll store it as is." | It also has passwords. Keep images and versions; say what was left out. |
 | "The person is busy; I'll accept this risk for now." | An accepted risk is the person's, with a reason and a term. Leave it in the note. |

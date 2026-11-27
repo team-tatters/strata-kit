@@ -1,0 +1,21 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.6",
+ "version": 1,
+ "metadata": {"timestamp": "2026-11-10T03:51:43Z", "tools": {"components": [{"type": "application", "author": "CycloneDX", "name": "cyclonedx-gradle-plugin", "version": "3.5.1"}]}, "component": {"type": "library", "bom-ref": "pkg:maven/io.example.internal/svc-a@0.5.0?project_path=%3Asvc-a", "group": "io.example.internal", "name": "svc-a", "version": "0.5.0", "purl": "pkg:maven/io.example.internal/svc-a@0.5.0?project_path=%3Asvc-a"}},
+ "components": [
+  {"type": "library", "bom-ref": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.4.0?type=jar", "group": "org.jetbrains.kotlin", "name": "kotlin-stdlib", "version": "2.4.0", "purl": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.4.0?type=jar"},
+  {"type": "library", "bom-ref": "pkg:maven/org.jetbrains/annotations@23.0.0?type=jar", "group": "org.jetbrains", "name": "annotations", "version": "23.0.0", "purl": "pkg:maven/org.jetbrains/annotations@23.0.0?type=jar"},
+  {"type": "library", "bom-ref": "pkg:maven/io.projectreactor.kotlin/reactor-kotlin-extensions@1.2.6?type=jar", "group": "io.projectreactor.kotlin", "name": "reactor-kotlin-extensions", "version": "1.2.6", "purl": "pkg:maven/io.projectreactor.kotlin/reactor-kotlin-extensions@1.2.6?type=jar"},
+  {"type": "library", "bom-ref": "pkg:maven/io.projectreactor/reactor-core@3.7.19?type=jar", "group": "io.projectreactor", "name": "reactor-core", "version": "3.7.19", "purl": "pkg:maven/io.projectreactor/reactor-core@3.7.19?type=jar"},
+  {"type": "library", "bom-ref": "pkg:maven/io.example.internal/commons@0.5.0?project_path=%3Acommons", "group": "io.example.internal", "name": "commons", "version": "0.5.0", "purl": "pkg:maven/io.example.internal/commons@0.5.0?project_path=%3Acommons"}
+ ],
+ "dependencies": [
+  {"ref": "pkg:maven/io.example.internal/svc-a@0.5.0?project_path=%3Asvc-a", "dependsOn": ["pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.4.0?type=jar", "pkg:maven/io.projectreactor.kotlin/reactor-kotlin-extensions@1.2.6?type=jar", "pkg:maven/io.example.internal/commons@0.5.0?project_path=%3Acommons"]},
+  {"ref": "pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.4.0?type=jar", "dependsOn": ["pkg:maven/org.jetbrains/annotations@23.0.0?type=jar"]},
+  {"ref": "pkg:maven/org.jetbrains/annotations@23.0.0?type=jar", "dependsOn": []},
+  {"ref": "pkg:maven/io.projectreactor.kotlin/reactor-kotlin-extensions@1.2.6?type=jar", "dependsOn": ["pkg:maven/io.projectreactor/reactor-core@3.7.19?type=jar"]},
+  {"ref": "pkg:maven/io.projectreactor/reactor-core@3.7.19?type=jar", "dependsOn": []},
+  {"ref": "pkg:maven/io.example.internal/commons@0.5.0?project_path=%3Acommons", "dependsOn": ["pkg:maven/org.jetbrains.kotlin/kotlin-stdlib@2.4.0?type=jar"]}
+ ]
+}

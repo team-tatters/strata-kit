@@ -10,7 +10,13 @@
 #   STRATA_KIT           strata-kit checkout — required
 #   STRATA_VAULT         vault checkout — required
 #   LIBRARIAN_PROJECTS   space-separated "<vault project id>=<repo path>" pairs to measure
+#   PATH                 launchd gives /usr/bin:/bin:/usr/sbin:/sbin only. The security daily makes SBOMs with docker
+#                        (/usr/local/bin on Docker Desktop, /opt/homebrew/bin on Homebrew), so both are added here —
+#                        a plist installed before the template carried PATH works without a reinstall (2026-11-15: three
+#                        days of "docker 명령 없음")
 emulate -L zsh
+for d in /opt/homebrew/bin /usr/local/bin; do [[ -d $d && ":$PATH:" != *":$d:"* ]] && PATH="$d:$PATH"; done
+export PATH
 : "${STRATA_PYTHON:?set STRATA_PYTHON}" "${STRATA_KIT:?set STRATA_KIT}" "${STRATA_VAULT:?set STRATA_VAULT}"
 export STRATA_PYTHON STRATA_KIT STRATA_VAULT   # indicator commands read these (kb indicators runs a kit command's python3 as STRATA_PYTHON)
 cd "$STRATA_KIT" || exit 1

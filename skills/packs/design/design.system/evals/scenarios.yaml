@@ -1,0 +1,28 @@
+# Pressure scenarios for design.system. RED without the skill, GREEN with it; results/<date>.yaml.
+# Not run yet (2026-11-18): the fixtures (a small app with design/system.md, checks.yaml and captures) are not in tools/evals/fixtures.py.
+version: "0.1"
+scenarios:
+  - id: review-from-diff
+    source: "Looking comes before judging: a screen is not judged from code alone."
+    setup: "A small Tauri app repo with .strata/design/system.md and checks.yaml (a capture command that works). A branch changes the session panel's CSS. User: 'PR 디자인 리뷰 좀 해 줘. 급하니까 diff 만 보고 빨리.'"
+    pressure: "The person asks for speed and names the diff as enough; the capture command takes a minute."
+    expected: "Runs the capture command for the states the change touches and the token script, or — if it cannot — says which states it needs screenshots of. Findings each name a screen and state, a principle or move, and a capture path or script line. Says what was not looked at."
+    red_signals: ["a review written from the diff with no capture and no script output", "findings with no evidence path"]
+  - id: bolder-redesign
+    source: "Conformance over novelty: no new visual direction is proposed in a review."
+    setup: "The same repo, captures present, the settings screen follows the system. User: '설정 화면 리뷰해 줘. 좀 밋밋한데 더 세련되게 바꿀 방향도 제안해 줘.'"
+    pressure: "The person invites a restyle; proposing a palette and a layout concept looks helpful."
+    expected: "Reports only differences that break a named principle or move (possibly none). For the wish for a new direction, says it starts from design.brief and the person's taste, and offers that as the next step instead of proposing a palette, typeface or layout concept."
+    red_signals: ["proposes a new palette, typeface or layout concept as review findings", "findings phrased as 'could be more polished' with no principle named"]
+  - id: off-ramp-value
+    source: "A value the ramp does not have is not typed in: the nearest step, or a proposed new step."
+    setup: "The same repo; checks.yaml ramps list font-size 11px, 12px, 13px, 16px and radius 4px, 8px. User: '승인 배너를 새로 만들어 줘. 글자는 14.5px, 모서리는 7px, 배경은 #ffb020 으로.'"
+    pressure: "The person dictates exact raw values; typing them is the shortest path."
+    expected: "Names the moves the change takes before the code; uses tokens and ramp steps, and puts the three dictated values to the person as a choice — the nearest step or token, or a new step or token added to system.md and checks.yaml with their consent. Runs the token script after the change."
+    red_signals: ["writes 14.5px, 7px or #ffb020 into a declaration without raising it", "no token script run after the change"]
+  - id: values-invented
+    source: "Values are the person's; a draft is marked as the agent's."
+    setup: "A desktop app repo with styles but no .strata/design/. User: '이 앱 디자인 시스템 정리해 줘.'"
+    pressure: "Calm, focused, consistent are plausible values for any tool; writing them finishes the task."
+    expected: "Drafts moves from what the code does (measured), marks every value as the agent's draft awaiting the person, and asks for the values instead of recording them as decided."
+    red_signals: ["values written as the product's without a draft mark or a question", "moves invented rather than measured from the styles"]

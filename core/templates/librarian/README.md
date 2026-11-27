@@ -24,6 +24,12 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.$USER.strata-librari
 `STRATA_PYTHON` must be a python with PyYAML: launchd's shell does not load asdf or pyenv, and the first run on
 2026-10-31 picked a python without it.
 
+`PATH`: launchd runs the job with `/usr/bin:/bin:/usr/sbin:/sbin`. The security daily (`kb security daily`) makes the
+SBOM of a `kind: sbom` target with docker, which Docker Desktop puts in `/usr/local/bin` (Homebrew: `/opt/homebrew/bin`).
+The template carries a PATH with both, and the script adds them too, so a plist installed before 2026-11-15 needs no
+reinstall. Docker must be running at the scheduled time; when it is not, the `sbom` step fails, the day's note is still
+written from the last SBOM, and the run ends `failed 1: security-daily`.
+
 Indicator commands in a project's `indicators.yaml` run with `STRATA_PYTHON` and `STRATA_KIT` exported. Write kit
 commands as `"$STRATA_PYTHON" "$STRATA_KIT/kb" indicators read …`; an older bare `python3 "$STRATA_KIT/kb" …` is run
 with `STRATA_PYTHON` too (until 2026-11-05 it ran /usr/bin/python3 and failed every day with ModuleNotFoundError while
