@@ -311,10 +311,17 @@ body.home {
 
 /* effect */
 .effect { padding-block: clamp(4rem, 8vw, 6.5rem) 0; }
-.effect__figures { list-style: none; padding: 0; margin: 2.25rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.5rem clamp(1.5rem, 4vw, 3rem); }
+.effect__figures { list-style: none; padding: 0; margin: 2.25rem 0 3rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.5rem clamp(1.5rem, 4vw, 3rem); }
 .effect__figures li { display: grid; gap: 0.4rem; align-content: start; border-top: 1px solid var(--rule); padding-top: 1.1rem; }
 .effect__value { font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 720; letter-spacing: -0.03em; line-height: 1.05; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .effect__label { font-weight: 600; }
+.effect__value--change { display: flex; align-items: flex-end; gap: 0.45rem; }
+.effect__before, .effect__after { display: grid; gap: 0.2rem; }
+.effect__before small, .effect__after small { font-size: 0.75rem; font-weight: 600; letter-spacing: 0; line-height: 1; color: var(--ink-2); }
+.effect__before { font-size: 0.55em; font-weight: 560; color: var(--ink-2); padding-bottom: 0.12em; }
+.effect__arrow { font-size: 0.5em; color: var(--ink-2); padding-bottom: 0.2em; }
+.effect__after { color: var(--thread-text); }
+.effect__after small { color: var(--thread-text); }
 .effect__figures .fine { color: var(--ink-2); }
 .effect__method-head { margin-top: 2.5rem; font-size: 1.125rem; font-weight: 680; }
 .effect__method { margin: 0.9rem 0 1rem; padding-left: 1.25rem; display: grid; gap: 0.5rem; max-width: 46rem; color: var(--ink-2); }

@@ -217,9 +217,9 @@
         "note": "go test ejecuta las comprobaciones de estructura del perfil. NestJS, de la misma manera, dio en las seis ejecuciones 47~52 piezas inyectables y 0 violaciones de las comprobaciones."
       },
       {
-        "value": "0,88 → 0,30",
-        "label": "proporción del trabajo pendiente que la siguiente sesión recuperó, al quitar el último traspaso",
-        "note": "Seis puntos de traspaso de un vault real (dos proyectos) × dos ejecuciones, solo lectura, sin persona presente. Puntuó un único Claude sin conocer la condición. En un tercer proyecto fue 0.83 → 0.24."
+        "value": "0,30 → 0,88",
+        "label": "proporción del trabajo pendiente que la siguiente sesión recuperó — sin y con el último traspaso",
+        "note": "Seis puntos de traspaso de un vault real (dos proyectos) × dos ejecuciones, solo lectura, sin persona presente. Puntuó un único Claude sin conocer la condición. En un tercer proyecto fue 0.24 → 0.83."
       },
       {
         "value": "1,614",
@@ -241,11 +241,12 @@
     "method": [
       "Una línea de alcance: quién, qué proyectos, periodo, versión del kit, número de sesiones. Si no hay grupo de comparación, se dice.",
       "Una parte controlada: las mismas tareas ejecutadas sin el kit y con él, varias veces y con el mismo modelo. Es la única parte que puede decir si ayuda.",
-      "Tendencias contadas a partir de registros: sesiones iniciadas desde un traspaso, decisiones sustituidas y su antigüedad, la evolución de las violaciones detectadas, commits revertidos y tareas reabiertas.",
-      "Lo que no muestra: no hay uso en equipo ni reproducción externa, y existe el efecto de selección de que quien lo hizo es quien lo usa."
+      "Tendencias contadas a partir de registros: sesiones iniciadas desde un traspaso, decisiones sustituidas y su antigüedad, la evolución de las violaciones detectadas, commits revertidos y tareas reabiertas."
     ],
     "note": "Los datos en bruto (YAML) se publican junto a cada informe para que cualquiera pueda volver a contarlos con los mismos comandos. Haz el recuento en tu proyecto y cuéntanos qué sale.",
-    "link": "Comprobaciones y grados"
+    "link": "Comprobaciones y grados",
+    "before": "Antes",
+    "after": "Después"
   },
   "tour": {
     "heading": "Apréndelo con un proyecto de ejemplo",

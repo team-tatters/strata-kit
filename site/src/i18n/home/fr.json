@@ -217,9 +217,9 @@
         "note": "go test exécute le contrôle de structure du profil. NestJS, contrôlé de la même façon, a donné sur les six exécutions 47 à 52 composants injectables et 0 violation."
       },
       {
-        "value": "0,88 → 0,30",
-        "label": "part du travail restant que la session suivante a retrouvée, quand on retire la dernière passation",
-        "note": "Six points de passation d'un vault réel (deux projets) × deux exécutions, en lecture seule, sans personne présente. La notation a été faite par un seul Claude, sans connaître la condition. Sur un troisième projet, c'était 0,83 → 0,24."
+        "value": "0,30 → 0,88",
+        "label": "part du travail restant que la session suivante a retrouvée — sans et avec la dernière passation",
+        "note": "Six points de passation d'un vault réel (deux projets) × deux exécutions, en lecture seule, sans personne présente. La notation a été faite par un seul Claude, sans connaître la condition. Sur un troisième projet, c'était 0,24 → 0,83."
       },
       {
         "value": "1,614",
@@ -241,11 +241,12 @@
     "method": [
       "Une ligne de portée : qui, quels projets, période, révision du kit, nombre de sessions. Sans groupe de comparaison, on le dit.",
       "Une tranche contrôlée : les mêmes tâches menées sans le kit et avec, plusieurs fois sur le même modèle. C'est la seule partie qui puisse dire si cela aide.",
-      "Des tendances comptées dans les traces : sessions démarrées à partir d'une passation, décisions remplacées et leur âge, évolution des violations relevées, commits annulés et tâches rouvertes.",
-      "Ce que cela ne montre pas : aucun usage en équipe, aucune reproduction extérieure, et l'effet de sélection dû au fait que le créateur est aussi l'utilisateur."
+      "Des tendances comptées dans les traces : sessions démarrées à partir d'une passation, décisions remplacées et leur âge, évolution des violations relevées, commits annulés et tâches rouvertes."
     ],
     "note": "Les données brutes (YAML) sont publiées à côté de chaque rapport pour que chacun puisse recompter avec les mêmes commandes. Faites le compte sur votre projet et dites-le-nous.",
-    "link": "Contrôles et niveaux"
+    "link": "Contrôles et niveaux",
+    "before": "Avant",
+    "after": "Après"
   },
   "tour": {
     "heading": "L'apprendre sur un projet d'exemple",

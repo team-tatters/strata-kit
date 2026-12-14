@@ -217,9 +217,9 @@
         "note": "go test runs the profile's structure check. NestJS, done the same way, had 47–52 injectable components and 0 check violations in all six runs."
       },
       {
-        "value": "0.88 → 0.30",
-        "label": "Share of open work the next session recovered, with and without the last handoff",
-        "note": "Six real handoff points in a vault (two projects) × two runs, read-only, no person present. Scored by one Claude judge blind to the condition. A third project went from 0.83 to 0.24."
+        "value": "0.30 → 0.88",
+        "label": "Share of open work the next session recovered — without and with the last handoff",
+        "note": "Six real handoff points in a vault (two projects) × two runs, read-only, no person present. Scored by one Claude judge blind to the condition. In a third project it was 0.24 without and 0.83 with."
       },
       {
         "value": "1,614",
@@ -241,11 +241,12 @@
     "method": [
       "One scope line: who, which projects, period, kit revision, number of sessions. With no comparison group, it says so.",
       "A controlled slice: the same tasks run without and with the kit, several times on the same model. The only part that can say whether it helps.",
-      "Trends counted from records: sessions started from a handoff, superseded decisions and their age, the trend of check violations, reverted commits and reopened tasks.",
-      "What it does not show: no team use, no outside replication, and the selection effect of the maker being the user."
+      "Trends counted from records: sessions started from a handoff, superseded decisions and their age, the trend of check violations, reverted commits and reopened tasks."
     ],
     "note": "The raw YAML is published next to each report so anyone can recount it with the same commands. Count it on your project and tell us.",
-    "link": "Checks and grades"
+    "link": "Checks and grades",
+    "before": "Before",
+    "after": "After"
   },
   "tour": {
     "heading": "Learn it on an example project",

@@ -216,7 +216,15 @@ const titlePhrases = t.hero.title.split('|');
         <ul class="effect__figures">
           {t.effect.figures.map((f) => (
             <li>
-              <span class="effect__value">{f.value}</span>
+              {f.value.includes(' → ') ? (
+                <span class="effect__value effect__value--change">
+                  <span class="effect__before"><small>{t.effect.before}</small>{f.value.split(' → ')[0]}</span>
+                  <span class="effect__arrow" aria-hidden="true">→</span>
+                  <span class="effect__after"><small>{t.effect.after}</small>{f.value.split(' → ')[1]}</span>
+                </span>
+              ) : (
+                <span class="effect__value">{f.value}</span>
+              )}
               <span class="effect__label">{f.label}</span>
               <span class="fine">{f.note}</span>
             </li>
