@@ -287,7 +287,7 @@
     ]
   },
   "footer": {
-    "by": "by Tatters Lab",
+    "by": "Made by",
     "license": "Open source under the MIT license.",
     "quilt": "Quilt, the orchestrator strata-kit was built alongside",
     "docsNote": "The docs are in six languages; Korean is the original."

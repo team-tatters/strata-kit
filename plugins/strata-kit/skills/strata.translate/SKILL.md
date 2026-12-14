@@ -37,7 +37,7 @@ skill:
   failure_modes:
   - 'the canonical text is ambiguous: ask one question instead of guessing in six languages'
 ```
-<!-- strata-kit adapter | core_revision: 7fcf60c5d5c4 | locale: all | 2026-12-14 -->
+<!-- strata-kit adapter | core_revision: e96f33ca6588 | locale: all | 2026-12-14 -->
 
 > Language: the session header names the locale (`locale xx`). When it is not `en`, read `i18n/<xx>.md` in this skill's folder and follow it in place of the body below — the same steps, translated.
 
