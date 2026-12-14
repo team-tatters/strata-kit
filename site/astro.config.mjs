@@ -1,5 +1,5 @@
 // @ts-check
-// The strata-kit site at kit.tatters.io (DEC-2026-12-07-01). The home page comes first, in six languages, as Astro
+// The strata-kit site at strata.tatters.io (DEC-2026-12-14-01, the address of DEC-2026-12-07-01). The home page comes first, in six languages, as Astro
 // pages in src/pages (/, /ko/, /ja/, /zh/, /es/, /fr/; the words are in src/i18n/home/). The docs sit below it in the
 // same six languages (DEC-2026-12-08-04): /docs/ in English and /<code>/docs/ for the others. They are the Markdown
 // in ../docs and ../docs/<code>, which scripts/sync-docs.mjs copies into src/content/docs before every build, so the

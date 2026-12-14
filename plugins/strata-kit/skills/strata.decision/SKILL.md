@@ -34,7 +34,7 @@ skill:
   failure_modes:
   - 'the decision is really a task-level implementation choice: do not record; say so'
 ```
-<!-- strata-kit adapter | core_revision: 3c1dfee8fa3c | locale: all | 2026-12-14 -->
+<!-- strata-kit adapter | core_revision: 7bc8439eac0e | locale: all | 2026-12-14 -->
 
 > Language: the session header names the locale (`locale xx`). When it is not `en`, read `i18n/<xx>.md` in this skill's folder and follow it in place of the body below — the same steps, translated.
 
