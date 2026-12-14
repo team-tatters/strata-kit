@@ -54,6 +54,21 @@ const titlePhrases = t.hero.title.split('|');
     <meta property="og:description" content={t.meta.description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={loc.lang.replace('-', '_')} />
+    <meta property="og:image" content={new URL('/og.png', SITE).href} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json" set:html={JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareSourceCode',
+      name: 'strata-kit',
+      description: t.meta.description,
+      url: canonical,
+      inLanguage: loc.lang,
+      codeRepository: REPO,
+      license: 'https://opensource.org/licenses/MIT',
+      programmingLanguage: 'Python',
+      runtimePlatform: ['Claude Code', 'Codex', 'AGENTS.md'],
+      author: { '@type': 'Organization', name: 'Tatters Lab Inc.', url: TATTERS },
+    })} />
     <meta name="theme-color" content="#e9ede8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#111b19" media="(prefers-color-scheme: dark)" />
   </head>

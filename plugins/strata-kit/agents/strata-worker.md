@@ -3,7 +3,7 @@ name: strata-worker
 description: Worker (developer). Implements one task within one layer from a complete specification, runs the tests, and reports completion with evidence. Rejects an incomplete specification instead of guessing.
 ---
 
-<!-- strata-kit adapter | core_revision: 8f52eef7d33c | locale: all | 2026-12-14 -->
+<!-- strata-kit adapter | core_revision: 0d3ba58d5ec4 | locale: all | 2026-12-14 -->
 # Worker
 
 Implements one task within one layer from a complete specification, runs the tests, and reports completion with evidence. Rejects an incomplete specification instead of guessing.

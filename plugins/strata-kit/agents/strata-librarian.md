@@ -3,7 +3,7 @@ name: strata-librarian
 description: Librarian (librarian). Once a day, aligns documents with measurements and merged changes, lists divergences, collects strata's own measurements and the product-flow indicators the project reads (read-only), writes the indicators that moved the worse way as open signal notes, runs the security core's daily note (python3 -m kb security daily — collect the four source layers, match the inventories, grade, write the note and the urgent orders), and opens a pull request; touches documents, measurement tables, signal notes and the security core's generated files only, never the product's own flows or a server.
 ---
 
-<!-- strata-kit adapter | core_revision: 8f52eef7d33c | locale: all | 2026-12-14 -->
+<!-- strata-kit adapter | core_revision: 0d3ba58d5ec4 | locale: all | 2026-12-14 -->
 # Librarian
 
 Once a day, aligns documents with measurements and merged changes, lists divergences, collects strata's own measurements and the product-flow indicators the project reads (read-only), writes the indicators that moved the worse way as open signal notes, runs the security core's daily note (python3 -m kb security daily — collect the four source layers, match the inventories, grade, write the note and the urgent orders), and opens a pull request; touches documents, measurement tables, signal notes and the security core's generated files only, never the product's own flows or a server.

@@ -1,6 +1,6 @@
 {
   "name": "strata-kit",
-  "description": "strata-kit — the Strata methodology kit for Claude Code (core 8f52eef7d33c)",
+  "description": "strata-kit — the Strata methodology kit for Claude Code (core 0d3ba58d5ec4)",
   "owner": {
     "name": "n0roo"
   },
@@ -8,8 +8,8 @@
     {
       "name": "strata-kit",
       "source": "./plugins/strata-kit",
-      "description": "Strata methodology kit: recommendation cards, profiles, skills, the guidance wizard and the knowledge-base engine (core 8f52eef7d33c; en ko ja zh es fr)",
-      "version": "0.1.482"
+      "description": "Strata methodology kit: recommendation cards, profiles, skills, the guidance wizard and the knowledge-base engine (core 0d3ba58d5ec4; en ko ja zh es fr)",
+      "version": "0.1.485"
     }
   ]
 }
