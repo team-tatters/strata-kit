@@ -43,7 +43,7 @@ skill:
   - 'a candidate on no list and without EPSS: it stays advisory (P4) with reason no-score whatever its severity — show its severity and offer `promote`, do not raise the grade yourself'
   - 'the person wants it patched now: run `patch plan`, read the condition; without one of the three conditions the work ends at the order (DEC-02)'
 ```
-<!-- strata-kit adapter | core_revision: e96f33ca6588 | locale: all | 2026-12-14 -->
+<!-- strata-kit adapter | core_revision: 8f52eef7d33c | locale: all | 2026-12-14 -->
 
 > Language: the session header names the locale (`locale xx`). When it is not `en`, read `i18n/<xx>.md` in this skill's folder and follow it in place of the body below — the same steps, translated.
 

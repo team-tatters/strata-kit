@@ -287,7 +287,7 @@
     ]
   },
   "footer": {
-    "by": "Hecho por",
+    "by": "Product by",
     "license": "Código abierto con licencia MIT.",
     "quilt": "Quilt, el orquestador junto al que se construyó strata-kit",
     "docsNote": "La documentación está en seis idiomas; el coreano es el original."

@@ -287,7 +287,7 @@
     ]
   },
   "footer": {
-    "by": "出品",
+    "by": "Product by",
     "license": "以 MIT 许可证开源。",
     "quilt": "与工具包一同打造的编排器 Quilt",
     "docsNote": "文档提供六种语言，韩文为原文。"

@@ -38,7 +38,7 @@ skill:
   - 'the task lacks files, constraints or a verification command: reject it, do not guess'
   - 'a change outside the layer is needed: stop and report the boundary'
 ```
-<!-- strata-kit adapter | core_revision: e96f33ca6588 | locale: all | 2026-12-14 -->
+<!-- strata-kit adapter | core_revision: 8f52eef7d33c | locale: all | 2026-12-14 -->
 
 > Language: the session header names the locale (`locale xx`). When it is not `en`, read `i18n/<xx>.md` in this skill's folder and follow it in place of the body below — the same steps, translated.
 
