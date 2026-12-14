@@ -54,6 +54,12 @@ def _env_config(today: str) -> str:
     return re.sub(r"\{\{(\w+)\}\}", lambda m: values.get(m.group(1), m.group(0)), text)
 
 
+def _index_md(title: str, project: str, today: str, body: str) -> str:
+    """A category table of contents: type overview is allowed in every knowledge-base category, so the index build
+    does not warn about it (a file without frontmatter reads as type 'unknown')."""
+    return f"---\ntitle: \"{title}\"\ntype: overview\nproject: {project}\ncreated: {today}\nstatus: active\n---\n\n{body}"
+
+
 def init(root: Path, project: str | None = None, detached: bool = False, today: str | None = None) -> tuple[list[str], list[str]]:
     today = today or date.today().isoformat()
     made: list[str] = []
@@ -70,10 +76,12 @@ def init(root: Path, project: str | None = None, detached: bool = False, today: 
                f"---\ntitle: \"{project}\"\ntype: overview\nproject: {project}\ntags: []\ncreated: {today}\nupdated: {today}\nstatus: active\n---\n\n"
                "# Purpose\n\n# Tech stack\n\n# Strata layer mapping\n\n# What is never included\n", made, kept, root)
         _write(p / "_meta" / "taxonomy.yaml", (TEMPLATES / "_meta" / "taxonomy.project.yaml.template").read_text(encoding="utf-8"), made, kept, root)
-        _write(p / "_meta" / "toc.yaml", (TEMPLATES / "_meta" / "toc.yaml.template").read_text(encoding="utf-8"), made, kept, root)
+        toc = (TEMPLATES / "_meta" / "toc.yaml.template").read_text(encoding="utf-8")
+        toc = re.sub(r'(?m)^project: "\{project-name\}"$', f'project: "{project}"', toc)   # the comments keep the placeholder
+        _write(p / "_meta" / "toc.yaml", toc, made, kept, root)
         for cat in ("domain", "architecture", "guides", "references"):
-            _write(p / "knowledge-base" / cat / "_index.md", f"# {cat.capitalize()}\n", made, kept, root)
-        _write(p / "knowledge-base" / "_index.md", f"# {project} knowledge base\n", made, kept, root)
+            _write(p / "knowledge-base" / cat / "_index.md", _index_md(f"{project} — {cat}", project, today, f"# {cat.capitalize()}\n"), made, kept, root)
+        _write(p / "knowledge-base" / "_index.md", _index_md(f"{project} knowledge base", project, today, f"# {project} knowledge base\n"), made, kept, root)
         for d in ("sessions", "tasks"):
             _dir(p / d, made, root)
         if detached:

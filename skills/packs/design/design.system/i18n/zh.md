@@ -16,10 +16,10 @@
 2. **读各层。** `system.md` 的价值和手法，然后 `data/principles.md`，然后界面要上的每个平台在 `data/platform.md` 里对应的一节。证据：平台的名字。
 3. **构建时 — 先说名字，再写代码。** 说出哪个界面的哪些状态会变、这个界面负责的事、这次改动用到的手法（token 和阶梯的名字、有意图时才显现的规则和状态规则）。阶梯里没有的值不手写：用最近的一级，或向本人提议新的一级。证据：任务或回复里的那份清单。
 4. **截图。** 对改动涉及的状态运行 `checks.yaml` 里的截图命令（发布时是全部状态）。这条路径看不到的 — 原生窗口、菜单栏 — 在运行中的应用里看，或询问本人。证据：截图路径。
-5. **运行脚本。** `python3 <本技能>/scripts/lint_tokens.py <项目>/.strata/design/checks.yaml`。输出的行原样放进报告。证据：最后一行和退出码。
+5. **运行脚本。** `"$STRATA_PYTHON" <本技能>/scripts/lint_tokens.py <项目>/.strata/design/checks.yaml`。输出的行原样放进报告。证据：最后一行和退出码。
 6. **判定。** 每张截图对照它的基准：先是感受，再是界面和状态、被破坏的原则、修复它的手法，数值放最后。严重度为 blocking、misleading、inconsistent、polish（`data/protocol.md`）。原则之间冲突时，作为例外交给本人决定。证据：报告表。
 7. **与本人一起写回。** 价值、新的一级阶梯、例外、值得截取的状态，只有在本人接受措辞之后才写进 `system.md` 或 `checks.yaml`。证据：添加的行。
-8. **下一步。** `python3 -m kb skills next design.system`：发现的问题要变成工作时用 strata.order，界面需要的是方向而不是修补时用 design.brief，strata.review，或什么都不做。
+8. **下一步。** `"$STRATA_PYTHON" "$STRATA_KIT/kb" skills next design.system`：发现的问题要变成工作时用 strata.order，界面需要的是方向而不是修补时用 design.brief，strata.review，或什么都不做。
 
 ## 借口与反驳
 

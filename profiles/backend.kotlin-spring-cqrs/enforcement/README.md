@@ -58,7 +58,8 @@ exceptions:
    opt-in/StrataBoundaryWarningsTest.kt.template → 〃 /StrataBoundaryWarningsTest.kt (warning mode for StrataBoundaryRulesTest)
    ```
    Files under `opt-in/` are not install targets (doctor counts only the top-level templates); copy them when the
-   project chooses them.
+   project chooses them. `StrataLayerRulesTest` and `StrataLayerMapTest` are alternatives (`enforcement_choices` in
+   `profile.yaml`): doctor wants `StrataRules` and one of the two.
 2. Replace the placeholders:
    - `{{BASE_PACKAGE}}` — the project's root package (for example `com.example.order`)
 3. Add the dependencies from `build.gradle.kts.snippet` to the test scope.
@@ -229,6 +230,10 @@ The edit hook (check-layer-violation.py, and the naming hook with it) reads the 
 3. the Tier P copy (`$STRATA_VAULT/projects/<p>/strata/layer-map.yaml` for a detached project)
 
 So a detached project whose CI needs the map keeps it in the repository, and the hook and CI read the same file.
+The hook judges Kotlin/Java imports the way the two test modes do: with a layer map, an import is resolved to its
+source file in the repository (package-as-directory layout) and the mappings place that file; without one, the file's
+`package` line and the import's package are matched against each layer's `package_identifier`. Library imports and
+classes no mapping places are not judged — ArchUnit stays the authoritative check.
 `StrataLayerMapTest` looks the map up in the same order (`-Dstrata.layerMap`, `.strata/`, `archunit/`, walking up from
 the working directory) and takes the project root as the map's grandparent directory (`-Dstrata.classesRoot` overrides);
 like the hook, it does not direction-check classes under `excluded:`.

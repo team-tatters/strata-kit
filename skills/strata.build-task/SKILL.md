@@ -49,11 +49,12 @@ A task file from strata.order is assigned, or the user asks to implement a plann
 
 ## Process
 
-1. Read the task and check it is complete (layer, files, constraints, verification). Evidence: the checklist. Reject if incomplete — but read the named files and the documents they point to first, and list the missing decisions as concrete choices with options and a recommendation; reading is not guessing, implementing is. Then claim the order (`python3 -m kb order claim <order-id>`); if another machine or session holds it, stop and ask the person. Evidence: the claim output.
+1. Read the task and check it is complete (layer, files, constraints, verification). Evidence: the checklist. Reject if incomplete — but read the named files and the documents they point to first, and list the missing decisions as concrete choices with options and a recommendation; reading is not guessing, implementing is. Then claim the order (`"$STRATA_PYTHON" "$STRATA_KIT/kb" order claim <order-id>`); if another machine or session holds it, stop and ask the person. Evidence: the claim output.
 2. Read the named files and one existing example of the same pattern. Evidence: paths.
 3. Write the failing test first when the task adds behaviour, then the minimal code, then refactor. Evidence: test output before and after.
 4. Run the task's verification command and the layer checker. Evidence: outputs and exit codes.
-5. Report: files changed, constraint compliance table, evidence, anything not verified.
+5. Write the result into the order before you report. On the task's own entry — the completion section of its task file, or its line in `_order.yaml` when the order has no task files — set the status, the date, the commit, and what turned out different from the task as written (one or two sentences the next task needs; "nothing" when nothing did). Publish that one file to the vault now, at the task boundary, not at session end. Evidence: the changed entry.
+6. Report: files changed, constraint compliance table, evidence, anything not verified, and what you decided without an instruction or did differently from the task — each with what the task said and why you judged so, or "none" (constitution 1.3.0).
 
 ## Rationalizations
 
@@ -68,9 +69,11 @@ A task file from strata.order is assigned, or the user asks to implement a plann
 - Edits to files not named in the task.
 - A report with no command output.
 - A constraint marked complied with no reason.
+- A finished task whose entry in the order still says planned.
 
 ## Verification
 
 - Verification command output is in the report.
 - Only files within the layer changed.
 - Constraint compliance table is complete.
+- The order shows the task's result and what differed.

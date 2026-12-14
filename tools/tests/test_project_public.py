@@ -1,6 +1,7 @@
 """Public projection (DEC-2026-11-02-07): only included, non-excluded tracked files at a revision are projected, map
 places public-only files, a deny pattern anywhere (text or path) fails the build, allow lists exempt named files,
 the output keeps its .git and nothing else, and the working tree can be scanned but never built."""
+import json
 import subprocess
 import sys
 import tempfile
@@ -139,9 +140,119 @@ class ProjectPublicTest(unittest.TestCase):
         (self.repo / "core" / "b.md").write_text("ask acme-internal\n")
         self.assertEqual(self.run_main("preview", "--out", str(self.out)), 1)
 
+    def ready_pair(self, rel):
+        """A ready ko page and its current en translation; returns the ko fingerprint."""
+        self.page(f"public/docs/ko/{rel}", "ready", f"body: {rel}\n")
+        fp = pp.fingerprint((self.repo / f"public/docs/ko/{rel}").read_bytes())
+        self.page(f"public/docs/en/{rel}", "ready", f"translated_from: {fp}\n")
+        return fp
+
+    def test_ja_translations_fresh_stale_and_missing(self):
+        # DEC-2026-12-08-04: ja · zh · es · fr are published only when current; otherwise reported, never blocking
+        fresh = self.ready_pair("fresh.md")
+        self.ready_pair("stale.md")
+        self.ready_pair("missing.md")
+        self.page("public/docs/ko/draft.md", "draft")                            # a draft is not counted anywhere
+        self.page("public/docs/ja/fresh.md", "ready", f"translated_from: {fresh}\n")
+        self.page("public/docs/ja/stale.md", "ready", "translated_from: 000000000000\n")
+        (self.repo / "public/docs/ja/images").mkdir(parents=True)
+        (self.repo / "public/docs/ja/images/a.svg").write_text("<svg/>")
+        self.commit()
+        m, pairs = pp.plan(self.repo)
+        self.assertEqual(m["_docs_problems"], [])
+        dst = {d for _, d in pairs}
+        self.assertIn("docs/ja/fresh.md", dst)
+        self.assertNotIn("docs/ja/stale.md", dst)
+        self.assertNotIn("docs/ja/missing.md", dst)
+        self.assertIn("docs/ja/images/a.svg", dst)
+        self.assertIn("docs/stale.md", dst)                                         # the English page the site falls back to
+        t = m["_docs_translations"]
+        self.assertEqual(t["ja"], {"current": ["fresh.md"], "missing": ["missing.md"], "stale": ["stale.md"]})
+        self.assertEqual(t["zh"]["missing"], ["fresh.md", "missing.md", "stale.md"])
+        report = "\n".join(pp.translation_report(t))
+        self.assertIn("ja: 1 of 3 pages translated, 1 missing, 1 stale", report)
+        self.assertIn("stale    public/docs/ja/stale.md", report)
+        self.assertEqual(self.run_main("build", "--out", str(self.out)), 0)        # stale and missing do not block
+        self.assertTrue((self.out / "docs/ja/fresh.md").is_file())
+        self.assertFalse((self.out / "docs/ja/stale.md").exists())
+
+    def test_a_translation_not_marked_ready_is_stale(self):
+        fp = self.ready_pair("guide.md")
+        self.page("public/docs/fr/guide.md", "draft", f"translated_from: {fp}\n")
+        self.commit()
+        m, pairs = pp.plan(self.repo)
+        self.assertEqual(m["_docs_translations"]["fr"]["stale"], ["guide.md"])
+        self.assertNotIn("docs/fr/guide.md", {d for _, d in pairs})
+
+    def test_preview_shows_every_translation_written(self):
+        self.ready_pair("guide.md")
+        self.page("public/docs/ja/guide.md", "ready", "translated_from: 000000000000\n")   # stale
+        self.page("public/docs/es/extra.md", "draft")                                      # no source page
+        self.assertEqual(self.run_main("preview", "--out", str(self.out)), 0)
+        self.assertTrue((self.out / "docs/ja/guide.md").is_file())
+        self.assertTrue((self.out / "docs/es/extra.md").is_file())
+
     def test_output_inside_the_repository_is_refused(self):
         with self.assertRaises(SystemExit):
             self.run_main("build", "--out", str(self.repo / "dist" / "pub"))
+
+
+PLUGIN_MANIFEST = """include: ["core/**", "kb/**", "tools/**", "skills/**", "pyproject.toml", "uv.lock"]
+exclude: []
+deny:
+  - {pattern: '\\bbob\\b', why: "author", allow: ["pyproject.toml", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json"]}
+"""
+SKILL = "---\nname: demo\ndescription: d\n---\n\n# demo\n\n```yaml\nskill:\n  id: demo\n```\n\nbody\n"
+
+
+class PluginProjectionTest(unittest.TestCase):
+    """build generates plugins/strata-kit (engine included) and the root .claude-plugin/marketplace.json from the
+    projected tree, so the public repository is the marketplace for strata-kit@strata-kit (DEC-2026-12-09-08)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        r = Path(self.tmp.name).resolve()
+        self.repo, self.out = r / "dev", r / "pub"
+        files = {"public/projection.yaml": PLUGIN_MANIFEST, "pyproject.toml": "[project]\nname = 'x'\nauthors = ['bob']\n",
+                 "uv.lock": "version = 1\n", "core/roles/agent-roles.yaml": "roles:\n- {id: worker, quilt_role: developer, label: {en: Worker}, duty: {en: Does one task.}}\n",
+                 "kb/__main__.py": "", "kb/tests/test_x.py": "", "skills/demo/SKILL.md": SKILL, "skills/demo/i18n/ko.md": "# demo\n\n본문\n",
+                 "skills/registry.yaml": "routes: []\n"}
+        for rel, text in files.items():
+            (self.repo / rel).parent.mkdir(parents=True, exist_ok=True); (self.repo / rel).write_text(text)
+        (self.repo / "tools").mkdir(exist_ok=True)
+        for name in ("gen_claude_plugin.py", "plugin_run.sh", "wizard.py"):
+            (self.repo / "tools" / name).write_bytes((KIT / "tools" / name).read_bytes())
+        git(self.repo, "init", "-q"); git(self.repo, "add", "-A"); git(self.repo, "commit", "-q", "-m", "base")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_build_emits_the_plugin_and_the_marketplace(self):
+        self.assertEqual(pp.main(["--repo", str(self.repo), "build", "--out", str(self.out)]), 0)
+        market = json.loads((self.out / ".claude-plugin" / "marketplace.json").read_text())
+        self.assertEqual(market["name"], "strata-kit")
+        self.assertEqual([(e["name"], e["source"]) for e in market["plugins"]], [("strata-kit", "./plugins/strata-kit")])
+        plugin = self.out / "plugins" / "strata-kit"
+        self.assertEqual(json.loads((plugin / ".claude-plugin" / "plugin.json").read_text())["name"], "strata-kit")
+        self.assertEqual(market["plugins"][0]["version"], "0.1.1")
+        for rel in ("hooks/run.sh", "hooks/hooks.json", ".mcp.json", "kb/__main__.py", "tools/wizard.py", "pyproject.toml", "uv.lock",
+                    "skills/demo/SKILL.md", "skills/demo/i18n/ko.md", "agents/strata-worker.md"):
+            self.assertTrue((plugin / rel).is_file(), rel)
+        self.assertFalse((plugin / "kb" / "tests").exists())
+        self.assertIn("plugin: plugins/strata-kit", (self.out / ".strata-projection.yaml").read_text())
+
+    def test_scan_covers_the_generated_plugin(self):
+        m, pairs = pp.plan(self.repo)
+        hits, counts = pp.plugin_scan(self.repo, "HEAD", m, pairs)
+        self.assertEqual(hits, [])            # bob in the bundled pyproject.toml takes pyproject.toml's allow
+        self.assertEqual(counts["skills"], 1)
+        # a word only the generator writes is found in the generated files
+        (self.repo / "public" / "projection.yaml").write_text(PLUGIN_MANIFEST + "  - {pattern: 'strata-kit adapter', why: stamp}\n")
+        git(self.repo, "commit", "-qam", "stamp")
+        m, pairs = pp.plan(self.repo)
+        hits, _ = pp.plugin_scan(self.repo, "HEAD", m, pairs)
+        self.assertIn("plugins/strata-kit/README.md", {h["file"] for h in hits})
+        self.assertEqual(pp.main(["--repo", str(self.repo), "build", "--out", str(self.out)]), 1)
 
 
 if __name__ == "__main__":

@@ -10,11 +10,12 @@ Se asigna un archivo de tarea de strata.order, o el usuario pide implementar un 
 
 ## Proceso
 
-1. Lee la tarea y comprueba que está completa (capa, archivos, restricciones, verificación). Evidencia: la lista de comprobación. Recházala si está incompleta, pero antes lee los archivos nombrados y los documentos a los que apuntan, y enumera las decisiones que faltan como opciones concretas con una recomendación; leer no es adivinar, implementar sí. Después reclama la orden (`python3 -m kb order claim <order-id>`); si otra máquina o sesión la tiene, detente y pregunta a la persona. Evidencia: la salida de la reclamación.
+1. Lee la tarea y comprueba que está completa (capa, archivos, restricciones, verificación). Evidencia: la lista de comprobación. Recházala si está incompleta, pero antes lee los archivos nombrados y los documentos a los que apuntan, y enumera las decisiones que faltan como opciones concretas con una recomendación; leer no es adivinar, implementar sí. Después reclama la orden (`"$STRATA_PYTHON" "$STRATA_KIT/kb" order claim <order-id>`); si otra máquina o sesión la tiene, detente y pregunta a la persona. Evidencia: la salida de la reclamación.
 2. Lee los archivos nombrados y un ejemplo existente del mismo patrón. Evidencia: rutas.
 3. Escribe primero la prueba que falla cuando la tarea añade comportamiento, luego el código mínimo y después refactoriza. Evidencia: la salida de las pruebas antes y después.
 4. Ejecuta el comando de verificación de la tarea y el verificador de capas. Evidencia: salidas y códigos de salida.
-5. Informa: archivos cambiados, tabla de cumplimiento de restricciones, evidencia y todo lo que no se verificó.
+5. Antes de informar, escribe el resultado en la orden. En la entrada de la tarea (la sección de finalización de su archivo de tarea, o su línea en `_order.yaml` cuando la orden no tiene archivos de tarea) anota el estado, la fecha, el commit y lo que resultó distinto de la tarea tal como estaba escrita: una o dos frases que necesita la tarea siguiente, o «nada» si nada cambió. Publica ese único archivo en el vault ahora, en el límite de la tarea, no al final de la sesión. Evidencia: la entrada modificada.
+6. Informa: archivos cambiados, tabla de cumplimiento de restricciones, evidencia, todo lo que no se verificó y lo que decidiste sin instrucción o hiciste distinto de la tarea — cada cosa con lo que decía la tarea y por qué lo juzgaste así, o "ninguno" (constitución 1.3.0).
 
 ## Racionalizaciones
 
@@ -29,6 +30,7 @@ Se asigna un archivo de tarea de strata.order, o el usuario pide implementar un 
 - Ediciones a archivos que la tarea no nombra.
 - Un informe sin salida de comandos.
 - Una restricción marcada como cumplida sin motivo.
+- Una tarea terminada cuya entrada en la orden sigue diciendo planned.
 
 ## Verificación
 

@@ -128,5 +128,35 @@ class ViolationCountsTest(unittest.TestCase):
             self.assertEqual(json.loads(r.stdout), {"layers:violation:advisory": {"runs": 1, "last_count": 41, "last_at": "t1"}})
 
 
+
+
+class StreamJsonUsageTest(unittest.TestCase):
+    """Headless stream-json splits one message over several lines; only the last has the full count (2026-12-09)."""
+
+    def test_last_usage_per_message_and_result_totals(self):
+        import json, tempfile
+        lines = [
+            {"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 10, "output_tokens": 2}, "content": [{"type": "thinking"}]}},
+            {"type": "assistant", "message": {"id": "m1", "usage": {"input_tokens": 10, "output_tokens": 50}, "content": [{"type": "text", "text": "x"}]}},
+            {"type": "assistant", "message": {"id": "m2", "usage": {"input_tokens": 20, "output_tokens": 30}, "content": []}},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "run.jsonl"
+            p.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+            row = metrics.session_row(p)
+            self.assertEqual(row["assistant_turns"], 2)
+            self.assertEqual(row["output_tokens"], 80)          # last usage of m1 (50) + m2 (30), not 2 + 30
+            self.assertEqual(row["context_tokens"], 30)
+            self.assertNotIn("thinking_tokens", row)
+            lines.append({"type": "result", "total_cost_usd": 0.01, "duration_ms": 60000, "is_error": False,
+                          "usage": {"input_tokens": 5, "cache_read_input_tokens": 400, "output_tokens": 900,
+                                    "output_tokens_details": {"thinking_tokens": 300}}})
+            p.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+            row = metrics.session_row(p)
+            self.assertEqual(row["output_tokens"], 900)         # the result's totals win
+            self.assertEqual(row["context_tokens"], 405)
+            self.assertEqual(row["thinking_tokens"], 300)
+
+
 if __name__ == "__main__":
     unittest.main()

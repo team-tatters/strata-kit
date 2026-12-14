@@ -1,0 +1,294 @@
+{
+  "meta": {
+    "title": "strata-kit — un kit de metodología en el que las reglas ajustadas a ti se mantienen de una sesión a otra",
+    "description": "strata-kit trata como datos las reglas para trabajar con agentes. Lo que eliges para tu proyecto y tu equipo queda en archivos junto con su motivo, para que una nueva sesión, otro agente o una persona partan de la misma configuración y los mismos registros. Funciona en Claude Code, Codex y agentes que leen AGENTS.md. Licencia MIT."
+  },
+  "nav": {
+    "skip": "Saltar al contenido",
+    "home": "Inicio de strata-kit",
+    "docs": "Documentación",
+    "tour": "Tour",
+    "github": "GitHub",
+    "language": "Idioma"
+  },
+  "hero": {
+    "title": "Reglas ajustadas a ti, que siguen en su sitio aunque cambie la sesión",
+    "lede": "strata-kit trata como datos las reglas para trabajar con agentes. Lo que eliges, desactivas o añades según tu proyecto, tu equipo y tus propios hábitos queda en archivos junto con su motivo, y una nueva sesión, otro agente o una persona parten de la misma configuración y los mismos registros. Las comprobaciones envuelven las herramientas que ya usas y les añaden grados y un registro; el historial del trabajo vive fuera del repositorio de código.",
+    "runsOn": "Funciona primero en Claude Code, y también en Codex y en cualquier agente que lea AGENTS.md y SKILL.md.",
+    "primary": "Leer la documentación",
+    "secondary": "Código en GitHub"
+  },
+  "strata": {
+    "label": "Dentro del vault, tres tipos de registro se depositan en capas. Una nueva sesión es una ruptura entre las capas, y el registro la cose de un lado a otro.",
+    "vault": "vault",
+    "index": "Índice",
+    "indexNote": "generado, nunca se edita a mano",
+    "living": "Documentos vivos",
+    "livingNote": "uno por tema, actualizado en el sitio",
+    "worklog": "Historial de trabajo",
+    "worklogNote": "solo crece por adición",
+    "fault": "nueva sesión",
+    "tagline": "Work in layers. Keep the thread."
+  },
+  "install": {
+    "heading": "Instálalo con una línea",
+    "body": "El script comprueba git, Python 3.11+ y uv, descarga el kit (o avanza por fast-forward un clon que ya tengas), crea un vault e instala o actualiza el plugin de Claude Code y las skills de Codex si encuentra esas aplicaciones. Muestra cada comando que ejecuta. Los archivos que ya están en tu vault se dejan como están, y la configuración de tu shell solo cambia si añades --write-rc. Para actualizar, ejecuta la misma línea otra vez.",
+    "needs": "Requiere Python 3.11+, git y uv.",
+    "copy": "Copiar",
+    "copyLabel": "Copiar el comando de instalación",
+    "copied": "Copiado",
+    "copyFailed": "Selecciona la línea para copiarla",
+    "other": "Instalar paso a paso",
+    "channelsHeading": "Dónde se instala",
+    "channels": [
+      {
+        "app": "Claude Code",
+        "how": "Dos líneas de plugin (el script las ejecuta por ti) — skills, hooks de inicio de sesión y previos a la compactación, el motor y el servidor MCP"
+      },
+      {
+        "app": "Codex",
+        "how": "El script copia las skills en ~/.codex/skills y el asistente escribe AGENTS.md"
+      },
+      {
+        "app": "Otras aplicaciones que leen AGENTS.md",
+        "how": "Leen las mismas reglas en el AGENTS.md que escribe el asistente y usan el motor desde la línea de comandos"
+      }
+    ]
+  },
+  "does": {
+    "heading": "Cinco diferencias",
+    "items": [
+      {
+        "title": "Las reglas son datos",
+        "body": "Las reglas del trabajo son tarjetas con una fuerza (must, should, may), cuándo se aplican y cuándo no, evidencia, contraejemplos y cómo verificarlas. Los archivos de guía se generan a partir de las tarjetas, así que cuando una regla cambia la guía la sigue, y lo que eligió tu proyecto se queda como estaba.",
+        "limit": "Al final, el agente lee como texto la guía generada. Que sean datos ayuda a mantener y generar las reglas; por sí solo no hace que el agente las cumpla mejor."
+      },
+      {
+        "title": "Las comprobaciones se ejecutan y sus resultados quedan",
+        "body": "Envuelve los verificadores que ya usas (ArchUnit, dependency-cruiser, depguard, clippy…) sin cambiarlos, decide por grado si un resultado avisa o bloquea y registra cada ejecución. Una ejecución en la que el verificador falló o no examinó nada nunca se registra como limpia. Las pruebas, verificaciones y compilaciones que ejecuta el agente las anota con su resultado un hook, no el modelo, y su resumen pasa al traspaso al cerrar la sesión. Si un traspaso dice que las pruebas pasaron y no hay registro de que pasaran, una verificación avisa.",
+        "limit": "Quien bloquea es el verificador envuelto, no el kit. El hook de capas que actúa mientras editas se instala en cada proyecto. El hook solo anota el comando y su resultado; no sabe qué archivos comprobó ese comando."
+      },
+      {
+        "title": "El trabajo continúa aunque la sesión se corte",
+        "body": "Al abrir una sesión, una cabecera muestra el proyecto, las tarjetas que hay que cumplir lo siguiente que hacer y las órdenes abiertas con su avance; antes de que se compacte el contexto, el avance se escribe en un archivo. Un traspaso solo se cierra cuando cada tarea pendiente dice qué la bloquea. Un hook también registra si la cabecera llegó de verdad a la sesión, así que después se puede encontrar una sesión que nunca recibió sus instrucciones.",
+        "limit": "Lo que permite continuar es el registro del vault. Una sesión que no dejó registro no continúa."
+      },
+      {
+        "title": "Un perfil para cada stack",
+        "body": "Las capas se definen por su función, y cómo se manifiesta esa función en Kotlin, Go, Rust, NestJS, Next.js y SwiftUI —y qué la hace cumplir— sigue las convenciones propias de cada lenguaje. Un perfil que aún no tiene verificador que lo haga cumplir lo dice en sus instrucciones.",
+        "limit": "Active significa que un verificador se ha ejecutado en un proyecto real y ha dejado un registro; esos proyectos siguen siendo de una sola persona. El perfil de NestJS no instala ninguna verificación de capas."
+      },
+      {
+        "title": "El repositorio compartido queda limpio",
+        "body": "Los registros de sesión, las tareas y los documentos de conocimiento se acumulan en el vault, fuera del repositorio de código; el repositorio solo guarda la guía del proyecto y las comprobaciones de CI. También hay una disposición para usarlo a solas sin hacer ningún commit en el repositorio del equipo.",
+        "limit": "Guardar los registros fuera del repositorio obliga a sincronizarlos aparte, y se mueven por separado de las ramas."
+      }
+    ]
+  },
+  "fit": {
+    "heading": "Ajusta las reglas a ti y conserva lo que ajustaste",
+    "lede": "La personalización y una gestión de la configuración que perdura son el centro de esta metodología. Todo lo que cambias es un archivo, así que al actualizar el kit tus elecciones siguen aplicándose y siempre puedes averiguar por qué se tomaron.",
+    "items": [
+      {
+        "title": "En un proyecto",
+        "body": "Elige un perfil, desactiva tarjetas should dejando el motivo, reclasifica con un mapa de capas la estructura de carpetas que ya tienes y fija los grados de las comprobaciones y las restricciones propias del proyecto."
+      },
+      {
+        "title": "Para ti",
+        "body": "Los hábitos que abarcan varios proyectos se añaden como tus propias skills. Si sustituyes una skill del núcleo, la cabecera de la sesión lo indica siempre."
+      },
+      {
+        "title": "En el kit",
+        "body": "Un nuevo perfil de lenguaje o una nueva tarjeta se añaden al kit. Un perfil empieza como draft y pasa a active cuando su verificador se ha ejecutado en un proyecto real."
+      }
+    ],
+    "link": "Personalización y gestión de la configuración",
+    "limit": "Todavía no hay una capa de usuario para tus propios perfiles; hoy se añaden haciendo un fork del kit o contribuyendo a él."
+  },
+  "parts": {
+    "heading": "Las piezas del kit",
+    "lede": "Cada parte del núcleo tiene sus propias reglas de conducta.",
+    "cards": {
+      "title": "Tarjetas de recomendación",
+      "body": "Las reglas del trabajo. Cada tarjeta tiene una afirmación, una fuerza (must, should o may), cuándo se aplica y cuándo no, evidencia, contraejemplos y cómo verificarla. Ocho reglas base se aplican a todos los proyectos.",
+      "link": "Tarjetas y reglas base"
+    },
+    "skills": {
+      "title": "Skills",
+      "body": "Los procedimientos que sigue el agente: 16 skills principales en seis idiomas, más paquetes opcionales de ideación y diseño. La retrospectiva y la ideación no son etapas del flujo de trabajo, sino algo que llamas cuando lo quieres; el agente da preguntas y registros, no conclusiones ni ideas propias. Al abrir una sesión, una cabecera muestra el proyecto, sus tarjetas must y la siguiente acción, y la skill de entrada dirige lo que pides a la skill que le corresponde.",
+      "link": "Las skills y el flujo de trabajo"
+    },
+    "roles": {
+      "title": "Roles",
+      "body": "Seis roles se reparten el trabajo: builder, worker, reviewer, supporter, operator y librarian. Cada uno tiene definido lo que puede y lo que no puede hacer.",
+      "link": "Visión general"
+    },
+    "profiles": {
+      "title": "Perfiles",
+      "body": "Un paquete para un stack: las capas que declara, el verificador que las hace cumplir y las tarjetas que activa. El asistente de guía lee tu proyecto, propone un perfil y escribe AGENTS.md y CLAUDE.md cuando lo apruebas.",
+      "active": "Activo",
+      "draft": "Borrador",
+      "meaning": "Activo significa que el perfil se usa en un proyecto real y que su verificador de capas se ha ejecutado allí y ha dejado un registro.",
+      "link": "Todos los perfiles"
+    }
+  },
+  "compare": {
+    "heading": "En qué se diferencia de herramientas parecidas",
+    "lede": "Comparamos solo la forma de cuatro harnesses y metodologías de agentes muy usados. No es un veredicto sobre cuál es mejor, sino cómo responde cada uno a las mismas preguntas. Los nombramos por su tipo, no por su nombre.",
+    "cols": [
+      "",
+      "Biblioteca de skills",
+      "CLI guiada por especificaciones",
+      "Ágil multiagente",
+      "Guía para IDE",
+      "strata-kit"
+    ],
+    "rows": [
+      {
+        "label": "Forma de las reglas",
+        "cells": [
+          "Texto (archivos de skills)",
+          "Texto (constitución, plantillas)",
+          "Texto (skills de agentes)",
+          "Texto + condiciones de carga",
+          "Datos (fuerza, condiciones, contraejemplos, verificación)"
+        ]
+      },
+      {
+        "label": "Comprobaciones",
+        "cells": [
+          "Reglas de proceso dentro de la sesión",
+          "Revisión humana entre etapas",
+          "Revisión humana",
+          "Hooks que automatizan acciones",
+          "Envuelve los verificadores existentes con grados y registro"
+        ]
+      },
+      {
+        "label": "Continuidad entre sesiones",
+        "cells": [
+          "Guía recargada al inicio y tras la compactación",
+          "Archivos de artefactos",
+          "Artefactos, tickets",
+          "Archivos de guía fijos",
+          "Cabecera, traspaso, libro de registro, instantánea previa a la compactación"
+        ]
+      },
+      {
+        "label": "Dónde quedan los artefactos",
+        "cells": [
+          "En el repositorio",
+          "En el repositorio",
+          "En el repositorio",
+          "En el repositorio + global",
+          "Fuera del repositorio (vault)"
+        ]
+      },
+      {
+        "label": "Personalización",
+        "cells": [
+          "Fork",
+          "Presets, extensiones, catálogos",
+          "Módulos, ajustes personales que sobrescriben",
+          "Archivos globales y del espacio de trabajo",
+          "Elecciones del proyecto, capa de skills de usuario, contribuciones al kit"
+        ]
+      }
+    ],
+    "note": "Comprobado con la documentación pública de cada herramienta el 2026-12-09. Otras herramientas van por delante en la amplitud de perfiles y en una estructura que la comunidad amplía."
+  },
+  "effect": {
+    "heading": "El efecto, solo en números contados a partir de registros",
+    "lede": "Ninguna de las herramientas comparadas publica efectos medidos en trabajo real; la mayoría recurre a testimonios e indicadores de popularidad. Incluso en un estudio controlado, la percepción de los desarrolladores y la medición apuntaron en sentidos opuestos. Por eso dejamos fuera las impresiones y mostramos solo pruebas ejecutadas en las mismas condiciones y tendencias contadas a partir de registros, cada una con su alcance.",
+    "figures": [
+      {
+        "value": "24 / 46",
+        "label": "escenas de prueba que no pasaban sin la skill y pasaron con ella",
+        "note": "Se comparó con y sin la skill, con el mismo modelo y en ejecuciones aisladas."
+      },
+      {
+        "value": "8–14 → 0–2",
+        "label": "violaciones de estructura que quedaron en una tarea de 16 sesiones — sin el kit frente a con el kit, con los tres modelos Haiku · Sonnet · Opus",
+        "note": "Se comparó la misma tarea con el mismo modelo. Las pruebas ocultas superadas se mantuvieron (104~108 de 108), y el coste, de aproximadamente 1.8~2 veces (1.1~1.7 veces con Opus), viene de la cantidad de código dividido en capas."
+      },
+      {
+        "value": "8,3 → 0",
+        "label": "violaciones de estructura que quedaron en un proyecto Go que ya tenía estructura — media sin el kit frente a con el kit en las seis ejecuciones",
+        "note": "go test ejecuta las comprobaciones de estructura del perfil. NestJS, de la misma manera, dio en las seis ejecuciones 47~52 piezas inyectables y 0 violaciones de las comprobaciones."
+      },
+      {
+        "value": "0,88 → 0,30",
+        "label": "proporción del trabajo pendiente que la siguiente sesión recuperó, al quitar el último traspaso",
+        "note": "Seis puntos de traspaso de un vault real (dos proyectos) × dos ejecuciones, solo lectura, sin persona presente. Puntuó un único Claude sin conocer la condición. En un tercer proyecto fue 0.83 → 0.24."
+      },
+      {
+        "value": "1,614",
+        "label": "violaciones de dirección halladas en una sola ejecución del verificador de capas sobre un backend que no tenía comprobaciones",
+        "note": "Deuda estructural que la revisión humana había dejado pasar, hecha visible como número. Es lo que se encontró, no lo que se corrigió."
+      },
+      {
+        "value": "68 → 0",
+        "label": "violaciones de capas en una herramienta de línea de comandos, en cuatro ejecuciones tras introducir el verificador",
+        "note": "Se ajustó el alcance de las reglas al proyecto y las violaciones restantes se corrigieron en el código hasta llegar a 0."
+      },
+      {
+        "value": "1,100+",
+        "label": "registros de decisiones en varios proyectos; los registros de sesión son unos 450",
+        "note": "Las decisiones sustituidas fueron del 5 al 10 % en cada proyecto. Cuando una decisión cambia, el registro antiguo se conserva con la marca de sustitución."
+      }
+    ],
+    "methodHeading": "Se publica cada mes con el mismo formato",
+    "method": [
+      "Una línea de alcance: quién, qué proyectos, periodo, versión del kit, número de sesiones. Si no hay grupo de comparación, se dice.",
+      "Una parte controlada: las mismas tareas ejecutadas sin el kit y con él, varias veces y con el mismo modelo. Es la única parte que puede decir si ayuda.",
+      "Tendencias contadas a partir de registros: sesiones iniciadas desde un traspaso, decisiones sustituidas y su antigüedad, la evolución de las violaciones detectadas, commits revertidos y tareas reabiertas.",
+      "Lo que no muestra: no hay uso en equipo ni reproducción externa, y existe el efecto de selección de que quien lo hizo es quien lo usa."
+    ],
+    "note": "Los datos en bruto (YAML) se publican junto a cada informe para que cualquiera pueda volver a contarlos con los mismos comandos. Haz el recuento en tu proyecto y cuéntanos qué sale.",
+    "link": "Comprobaciones y grados"
+  },
+  "tour": {
+    "heading": "Apréndelo con un proyecto de ejemplo",
+    "lede": "El tour lleva un proyecto de ejemplo de principio a fin, un concepto por lección. Cada lección indica el comando que hay que ejecutar o lo que hay que decirle al agente, y la salida que cabe esperar.",
+    "colCourse": "Curso",
+    "colProject": "Proyecto de ejemplo",
+    "colLearn": "Qué aprendes",
+    "colNeeds": "Necesitas",
+    "courses": [
+      {
+        "name": "Curso común",
+        "project": "shop-docs, guías de pedidos, pagos y reembolsos",
+        "learn": "El método completo, desde la instalación pasando por plan, especificación, decisión, construcción, verificación y traspaso hasta la siguiente sesión",
+        "needs": "Python 3.11+, git, uv, Claude Code"
+      },
+      {
+        "name": "Curso web",
+        "project": "shop-web, una pantalla de pedidos en Next.js",
+        "learn": "Elegir un perfil, las capas de frontend, el verificador de capas y el contrato de diseño",
+        "needs": "El curso común y Node.js"
+      },
+      {
+        "name": "Curso de API",
+        "project": "shop-api, un servicio de pedidos en Kotlin y Spring",
+        "learn": "Capas CQRS, comprobaciones con ArchUnit y reglas opcionales como el borrado lógico",
+        "needs": "El curso común, un JDK y Gradle"
+      }
+    ],
+    "start": "Empezar el curso común",
+    "note": "Empieza por el curso común. Las 18 lecciones de los tres cursos están escritas a partir de salidas ejecutadas de verdad en un entorno temporal."
+  },
+  "limits": {
+    "heading": "Estado actual",
+    "items": [
+      "El efecto se midió comparando en las mismas condiciones, con Claude Haiku · Sonnet · Opus y Gemini, una tarea de 16 sesiones portada a Kotlin · NestJS · Go · Rust.",
+      "De los 8 perfiles, 5 están en active, y servicio Go · NestJS · Rust están en draft. Los tres perfiles draft también tienen ya comprobaciones de estructura que hacen respetar las capas.",
+      "Se recomienda que los equipos nuevos empiecen con todas las comprobaciones en advisory y suban el grado después de ver los números."
+    ]
+  },
+  "footer": {
+    "by": "by Tatters Lab",
+    "license": "Código abierto con licencia MIT.",
+    "quilt": "Quilt, el orquestador junto al que se construyó strata-kit",
+    "docsNote": "La documentación está en seis idiomas; el coreano es el original."
+  }
+}

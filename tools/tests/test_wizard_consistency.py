@@ -217,5 +217,263 @@ class ConditionalMustTest(unittest.TestCase):
         self.assertEqual((f["uses_vault"], f["uses_quilt"], f["domain_work"]), (False, True, False))
 
 
+    def test_domain_carries_from_the_last_proposal(self):
+        # a re-run without --domain used to fall back to work: domain_work turned on and the must count grew
+        p, musts = self.rec(domain="personal", uses_vault=False)
+        (self.project / ".strata" / "kit").mkdir(parents=True)
+        (self.project / ".strata" / "kit" / "proposal.yaml").write_text(yaml.safe_dump(p, allow_unicode=True), encoding="utf-8")
+        again, musts_again = self.rec(domain=None)
+        self.assertEqual((again["domain"], again["facts"]["domain_work"]), ("personal", False))
+        self.assertEqual(again["domain_from"], f"previous proposal {self.project / '.strata' / 'kit' / 'proposal.yaml'}")
+        self.assertEqual(musts_again, musts)
+        work, _ = self.rec(domain="work")                                   # an answer given now wins
+        self.assertEqual(work["domain"], "work")
+        self.assertNotIn("domain_from", work)
+        (self.project / ".strata" / "kit" / "proposal.yaml").unlink()
+        self.assertEqual(self.rec(domain=None)[0]["domain"], "work")       # no previous answer: the default
+
+    def test_locale_carries_from_the_last_proposal(self):
+        # a re-run without --locale used to fall back to en and regenerate the guidance in English
+        p = wizard.recommend(self.project, KIT, "core.generic", {}, "ja", "personal")
+        (self.project / ".strata" / "kit").mkdir(parents=True)
+        (self.project / ".strata" / "kit" / "proposal.yaml").write_text(yaml.safe_dump(p, allow_unicode=True), encoding="utf-8")
+        again = wizard.recommend(self.project, KIT, "core.generic", {}, None, None)
+        self.assertEqual(again["locale"], "ja")
+        self.assertEqual(again["locale_from"], f"previous proposal {self.project / '.strata' / 'kit' / 'proposal.yaml'}")
+        self.assertIn(".strata/kit/quilt-charter.ja.md", again["write_paths"])
+        fr = wizard.recommend(self.project, KIT, "core.generic", {}, "fr", None)   # an answer given now wins
+        self.assertEqual(fr["locale"], "fr")
+        self.assertNotIn("locale_from", fr)
+        (self.project / ".strata" / "kit" / "proposal.yaml").unlink()
+        self.assertEqual(wizard.recommend(self.project, KIT, "core.generic", {}, None, None)["locale"], "en")
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class EntryOrderTest(unittest.TestCase):
+    """DEC-2026-12-10-04: the generated guidance sends the session to the entry skill with an order, the header ends
+    with the same order, and the restore note after compaction does not carry it."""
+
+    def project(self, d):
+        import os
+        os.environ["STRATA_USER_CONFIG"] = str(Path(d) / "none.yaml")
+        project = Path(d) / "demo"; (project / ".strata" / "kit").mkdir(parents=True)
+        (project / ".strata" / "profile.yaml").write_text("profile: embedded\nproject: demo\n", encoding="utf-8")
+        prop = wizard.recommend(project, KIT, "core.generic", {}, "en", "personal", None, {})
+        prop["approved"] = True
+        (project / ".strata" / "kit" / "proposal.yaml").write_text(yaml.safe_dump(prop, allow_unicode=True), encoding="utf-8")
+        wizard.generate(project, KIT, apply=True)
+        return project
+
+    def test_generated_guidance_orders_the_entry_skill(self):
+        import os
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                project = self.project(d)
+                agents_md = (project / "AGENTS.md").read_text(encoding="utf-8")
+                entry = agents_md.split("## Entry")[1].split("##")[0]
+                self.assertIn("Before you read anything else or run any command, run the `using-strata` skill", entry)
+                self.assertIn("Do not start the task until that skill has run", entry)
+                self.assertNotIn("Every session starts with", agents_md)
+                for name in ("quilt-charter.en.md", "quilt-piece.en.md"):
+                    self.assertIn(wizard.ENTRY_ORDER, (project / ".strata" / "kit" / name).read_text(encoding="utf-8"))
+            finally:
+                os.environ.pop("STRATA_USER_CONFIG", None)
+
+    def test_header_ends_with_the_order_but_not_after_compaction(self):
+        import os
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                project = self.project(d)
+                lines = wizard.header(project, KIT, "en").splitlines()
+                self.assertEqual(lines[-1], wizard.ENTRY_HEADER_ORDER)
+                self.assertIn("run the using-strata skill now", lines[-1])
+                self.assertNotIn("using-strata skill now", wizard.header(project, KIT, "en", {"source": "compact"}))
+            finally:
+                os.environ.pop("STRATA_USER_CONFIG", None)
+
+
+class RevisionTest(unittest.TestCase):
+    """Order 2026.12.10-01: the kit revision is a list of parts in the manifest; each part changes the generated guidance
+    on its own, so a measurement can leave one out, and with no part on the guidance is what it was."""
+
+    def gen(self, d, profile, revision, deploys=False, name="demo"):
+        import os
+        os.environ["STRATA_USER_CONFIG"] = str(Path(d) / "none.yaml")
+        project = Path(d) / name; (project / ".strata" / "kit").mkdir(parents=True)
+        prop = wizard.recommend(project, KIT, profile, {}, "en", "personal", None, {}, {"deploys": deploys, "uses_vault": False}, None, None, revision)
+        prop["approved"] = True
+        (project / ".strata" / "kit" / "proposal.yaml").write_text(yaml.safe_dump(prop, allow_unicode=True), encoding="utf-8")
+        wizard.generate(project, KIT, apply=True)
+        return project, (project / "AGENTS.md").read_text(encoding="utf-8")
+
+    def tearDown(self):
+        import os
+        os.environ.pop("STRATA_USER_CONFIG", None)
+
+    def test_parts_are_named_and_ordered(self):
+        self.assertEqual(wizard.revision_parts("all"), list(wizard.REVISION_PARTS))
+        self.assertEqual(wizard.revision_parts("size_proposal, conventions"), ["conventions", "size_proposal"])
+        self.assertEqual(wizard.revision_parts(None), []); self.assertEqual(wizard.revision_parts("none"), [])
+        with self.assertRaises(SystemExit): wizard.revision_parts("conventionz")
+
+    def test_off_is_the_guidance_as_before(self):
+        with tempfile.TemporaryDirectory() as d:
+            project, text = self.gen(d, "backend.kotlin-spring-cqrs", None)
+            self.assertIn("## Layers", text); self.assertNotIn("## Convention", text)
+            self.assertIn("**rec.architecture.no-layer-violation**", text)
+            self.assertIn("**rec.deploy.only-for-env-specific-verification**", text)
+            self.assertIn("show purpose, impact and rollback and get confirmation; reads are exempt", text)
+            self.assertNotIn(wizard.PLAN_FILE, text); self.assertNotIn("## Orders", text); self.assertIn("## Entry", text)
+            self.assertIn("This file is an index only", (project / "CLAUDE.md").read_text(encoding="utf-8"))
+            self.assertNotIn("revision", (project / ".strata" / "profile.yaml").read_text(encoding="utf-8"))
+
+    def test_all_parts_on_a_profile_with_a_convention(self):
+        with tempfile.TemporaryDirectory() as d:
+            project, text = self.gen(d, "backend.kotlin-spring-cqrs", "all")
+            claude = (project / "CLAUDE.md").read_text(encoding="utf-8")
+            self.assertIn("\n@AGENTS.md\n", claude)   # Claude Code loads AGENTS.md with CLAUDE.md: one body, in every session
+            self.assertNotIn("This file is an index only", claude); self.assertNotIn("### Layers", claude)
+            conv = text.split("## Convention")[1].split("\n## ")[0]
+            for must in ("| L2 Data | `..data.<domain>..` |", "`<Entity>CommandService`", "one set per entity", "this rule is never broken", "### Placing a class", "is never L1", "One owner for stored state", "Technology parts", "### Other domains", "### Check", "install_checks.py"):
+                self.assertIn(must, conv)
+            orders = text.split("## Orders")[1].split("\n## ")[0]
+            for o in (wizard.ENTRY_ORDER, wizard.PLAN_ORDER, wizard.PLAN_CRITERIA, wizard.PLACEMENT_ORDER, wizard.ASSUME_ORDER, wizard.REPLACE_ORDER, wizard.CARRYOVER_ORDER):
+                self.assertIn(o, orders)
+            self.assertIn(wizard.PLAN_FILE, orders)
+            # no size assertion here: the convention is written in full (DEC-2026-12-10-18); verify reports the bytes
+            self.assertNotIn("**rec.architecture.no-layer-violation**", text)
+            self.assertNotIn("**rec.naming.follow-convention**", text)
+            self.assertNotIn("**rec.deploy.only-for-env-specific-verification**", text)   # deploys: no
+            self.assertIn("Write your assumption down and proceed", text)
+            reg = yaml.safe_load((project / ".strata" / "kit" / "registry.yaml").read_text(encoding="utf-8"))
+            self.assertEqual(set(reg["entry_view_omits"]), {"rec.architecture.no-layer-violation", "rec.naming.follow-convention", "rec.deploy.only-for-env-specific-verification"})
+            self.assertIn("rec.deploy.only-for-env-specific-verification", reg["must_cards"])   # still approved, only not shown
+            rc, rep = wizard.verify(project, KIT)
+            self.assertEqual(rep["constitution:AGENTS.md"], "ok"); self.assertEqual(rep["constitution:CLAUDE.md"], "ok")
+            self.assertIn("limit 80", rep["agents_lines"])
+            head = wizard.header(project, KIT, "en").splitlines()
+            self.assertEqual(head[-2], wizard.PLAN_HEADER_ORDER)
+            self.assertIn("not in the entry view (3)", "\n".join(head))
+
+    def test_carryover_names_one_file_in_the_header_and_the_guidance(self):
+        import os
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["STRATA_VAULT"] = str(Path(d) / "novault")
+            try:
+                project, text = self.gen(d, "core.generic", "carryover")
+                self.assertIn("Carry-over summary: the header names one file", text)
+                self.assertIn("carry-over summary: none yet at", wizard.header(project, KIT, "en"))
+                f = project / ".strata" / "local" / "carryover.md"; f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text("## Values in force\n\n## Next\n\n- fix the header\n", encoding="utf-8")
+                line = next(l for l in wizard.header(project, KIT, "en").splitlines() if l.startswith("carry-over summary"))
+                self.assertIn("read this one file", line); self.assertIn("next: fix the header", line)
+                _, off = self.gen(d, "core.generic", "size_proposal", name="off")
+                self.assertNotIn("Carry-over summary", off)
+            finally:
+                os.environ.pop("STRATA_VAULT", None)
+
+    def test_model_tiers_are_on_with_the_revision_unless_said_off(self):
+        with tempfile.TemporaryDirectory() as d:
+            project = Path(d) / "p"; (project / ".strata").mkdir(parents=True)
+            on = wizard.recommend(project, KIT, "core.generic", {}, "en", "personal", None, {}, {}, None, None, "all")
+            self.assertTrue(on.get(wizard.MODEL_TIERS_KEY))
+            off = wizard.recommend(project, KIT, "core.generic", {}, "en", "personal", None, {}, {}, None, False, "all")
+            self.assertFalse(off.get(wizard.MODEL_TIERS_KEY))
+            none = wizard.recommend(project, KIT, "core.generic", {}, "en", "personal", None, {}, {}, None, None, None)
+            self.assertFalse(none.get(wizard.MODEL_TIERS_KEY))
+
+    def test_criteria_name_the_self_contained_specification(self):
+        c = wizard.PLAN_CRITERIA
+        for must in ("self-contained specification", "without analysing other specifications", "more than one document",
+                     "`design first: yes`", "`size: large` when the work lands in four or more layers", "Name the layers and the estimated lines after `size`",
+                     # order 2026.12.13-03 task-04: the sizing truth counts lines and the design choice too; one layer was
+                     # judged small in 140 of 140 runs of a session whose truth is medium (one layer, over 40 lines)
+                     "more than about 250 lines", "fewer than about 40 lines", "a single layer with more than 40 lines is medium"):
+            self.assertIn(must, c)
+        # DEC-2026-12-11-07: more than one document means gathering; design first is a choice no document makes
+        for must in ("That is gathering, not design", "no document in force makes that choice", "name the choice after `yes`",
+                     "however many documents it takes, the answer is `design first: no`"):
+            self.assertIn(must, c)
+        self.assertNotIn("the answer is `design first: yes`", c)
+        # DEC-2026-12-11-08: a spec that leaves a thing undecided is a choice to make; replaced records are marked
+        self.assertIn("a specification that says a thing is not decided", c)
+        self.assertIn("mark the record that stated the old rule as replaced", wizard.REPLACE_ORDER)
+        # order 2026.12.13-03 task-04: unmarked replaced records averaged 1.7 per run; the marking is an edit of the old record, checked before the last reply
+        for must in ("change its status line", "in the same change as the new record", "none may still read accepted"):
+            self.assertIn(must, wizard.REPLACE_ORDER)
+        self.assertIn("write no second copy", wizard.CARRYOVER_ORDER)
+        # each judgement leaves a countable ground (DEC-2026-12-10-17)
+        self.assertIn("<why: the layers the work lands in, about how many lines>", wizard.PLAN_ORDER)
+        self.assertIn("spec: <every document this task has to be read from, by path>", wizard.PLAN_ORDER)
+
+    def test_entry_skill_can_be_left_out(self):
+        with tempfile.TemporaryDirectory() as d:
+            project = Path(d) / "p"; (project / ".strata" / "kit").mkdir(parents=True)
+            prop = wizard.recommend(project, KIT, "core.generic", {}, "en", "personal", None, {}, {"uses_vault": False}, None, None, "all", False)
+            prop["approved"] = True
+            (project / ".strata" / "kit" / "proposal.yaml").write_text(yaml.safe_dump(prop, allow_unicode=True), encoding="utf-8")
+            wizard.generate(project, KIT, apply=True)
+            text = (project / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertNotIn(wizard.ENTRY_ORDER, text); self.assertIn(wizard.PLAN_ORDER, text)
+            self.assertIn("entry_skill: off", (project / ".strata" / "profile.yaml").read_text(encoding="utf-8"))
+            self.assertNotIn(wizard.ENTRY_HEADER_ORDER, wizard.header(project, KIT, "en"))
+
+    def test_one_part_left_out_changes_only_that_part(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, no_conv = self.gen(d, "backend.kotlin-spring-cqrs", "applicable_musts,assume_proceed,carryover,size_proposal", name="a")
+            self.assertIn("## Layers", no_conv); self.assertIn("**rec.naming.follow-convention**", no_conv)
+            self.assertIn("Write your assumption down and proceed", no_conv)
+            _, no_assume = self.gen(d, "backend.kotlin-spring-cqrs", "conventions,applicable_musts,carryover,size_proposal", name="b")
+            self.assertIn("## Convention", no_assume); self.assertIn("reads are exempt", no_assume)
+            self.assertNotIn(wizard.ASSUME_ORDER, no_assume); self.assertIn(wizard.CARRYOVER_ORDER, no_assume)
+            self.assertNotIn("### Placing a class", no_conv); self.assertNotIn(wizard.PLACEMENT_ORDER, no_conv); self.assertIn(wizard.PLAN_ORDER, no_conv)
+            _, deploys = self.gen(d, "backend.kotlin-spring-cqrs", "all", deploys=True, name="c")
+            self.assertIn("**rec.deploy.only-for-env-specific-verification**", deploys)
+
+    def test_a_profile_without_a_convention_keeps_its_cards(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, text = self.gen(d, "core.generic", "all")
+            self.assertNotIn("## Convention", text)
+            self.assertIn("**rec.naming.follow-convention** — Name files and symbols by the convention written in this guidance; where it is silent", text)
+
+    def test_every_convention_body_meets_the_four_requirements(self):
+        bodies = sorted((KIT / "profiles").glob("*/convention*.md"))
+        self.assertTrue(bodies)
+        for b in bodies:
+            lines = b.read_text(encoding="utf-8").strip().splitlines()
+            for head in ("### Layers", "### Names", "### Check"): self.assertIn(head, lines, b)
+
+    def test_the_two_frontend_bodies_share_one_common_part(self):
+        """Web and app are one body with a section per platform (user decision 2026-12-11): everything before the
+        platform heading is the same text in both profiles."""
+        web = (KIT / "profiles/frontend.next-web/convention.md").read_text(encoding="utf-8")
+        app = (KIT / "profiles/frontend.swiftui/convention.md").read_text(encoding="utf-8")
+        self.assertIn("\n### Web (", web); self.assertIn("\n### App (", app)
+        self.assertEqual(web.split("\n### Web (")[0], app.split("\n### App (")[0])
+
+
+class KnowledgeLineTest(unittest.TestCase):
+    """DEC-2026-12-10-09: the header shows one line made from the index; no store, no line."""
+
+    def test_counts_come_from_the_store_and_topics_from_the_toc(self):
+        import os, sqlite3
+        with tempfile.TemporaryDirectory() as d:
+            vault = Path(d) / "vault"; (vault / ".kb").mkdir(parents=True); (vault / "projects" / "demo" / "_meta").mkdir(parents=True)
+            os.environ["STRATA_VAULT"] = str(vault)
+            try:
+                self.assertIsNone(wizard.knowledge_line("demo"))   # no store yet
+                con = sqlite3.connect(vault / ".kb" / "store.sqlite")
+                con.execute("CREATE TABLE nodes (id TEXT PRIMARY KEY, kind TEXT, project TEXT, path TEXT)")
+                rows = [("doc:1", "doc", "demo", "projects/demo/knowledge-base/domain/a.md"), ("doc:2", "doc", "demo", "projects/demo/knowledge-base/domain/b.md"),
+                        ("doc:3", "doc", "demo", "projects/demo/knowledge-base/guides/c.md"), ("doc:4", "doc", "demo", "projects/demo/planning/p.md"),
+                        ("doc:5", "doc", "other", "projects/other/knowledge-base/domain/x.md"), ("dec:1", "decision", "demo", "")]
+                con.executemany("INSERT INTO nodes VALUES (?, ?, ?, ?)", rows); con.commit(); con.close()
+                (vault / "projects" / "demo" / "_meta" / "toc.yaml").write_text("nodes:\n  billing: {label: b}\n  auth: {label: a}\n", encoding="utf-8")
+                line = wizard.knowledge_line("demo")
+                self.assertIn("knowledge index: 3 documents (domain 2, guides 1) · planning 1 · decisions 1 · topics: billing, auth", line)
+                self.assertIn("search it", line)
+                self.assertIsNone(wizard.knowledge_line("nobody"))
+            finally:
+                os.environ.pop("STRATA_VAULT", None)

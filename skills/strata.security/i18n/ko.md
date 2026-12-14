@@ -14,8 +14,8 @@
 2. **판단하기 전에 링크를 따라간다.** 손대는 항목마다 `security/matches/<day>.yaml` 의 레코드와 대조를 연다: 어떤 식별자로 맞았는지, 어떤 범위인지, 점수가 얼마이고 어느 원천(NVD·CNA·벤더)에서 왔는지, 다른 원천에서 채운 값인지. 증거: 레코드 id 와 대조 id.
 3. **사람과 함께 분류한다.** 긴급 항목은 이미 오더가 있다(정기 작업이 만들고 기본 귀속은 infra) — 오더를 보이고 귀속만 묻는다(`assign`). 권고는 묻는다: 오더로 올릴지(`promote <match> --by`), 사유·기한을 적어 수용된 리스크로 둘지(`accept ... --until --by`), 노트에 남겨 둘지. 혼자 정하지 않는다. 증거: 명령 출력.
 4. **눈이 없는 대상에 눈을 준다.** 대상마다 공지 자리(GitHub 저장소·벤더 페이지)를 사람에게 묻고 `security/sources.yaml` 의 수동 연결로 적는다. 잠금 파일이 없는 저장소는 필요한 SBOM 을 말한다. 증거: manual_links 줄.
-5. **목록은 실측값으로 다시 만들고, 서버에서 만들지 않는다.** 사람이 `docker ps`·compose·`dpkg-query`·OS 버전을 붙이면 이미지·버전·패키지 이름만 남기고(환경 변수·비밀번호·해시는 뺀다) `security/registry.yaml` 이 가리키는 자리에 두고 `python3 -m kb security inventory --project <p> --env <e> --write` 로 차이를 보인다. 종류가 `snapshot` 인 서버는 붙여 넣을 것이 없다. 읽기 전용 Quilt 피스가 실측(OS·패키지·컨테이너)을 보내고, 허브가 목록 옆에 `<env>.snapshot.json` 을 쓰고, 매일 작업이 거기서 목록을 다시 만든다. 이때는 사람에게 실측을 청하지 않고 차이와 눈이 없는 줄(`packages`·`containers` — 피스가 읽지 못한 것, 또는 원천이 없는 rpm 패키지)을 읽는다. 서버에서 명령을 돌리지 않는 것은 그대로다. 증거: 차이 출력.
-6. **문턱은 명령으로만 바꾼다.** `python3 -m kb security grading set --project <p> [--env <e>] epss_threshold <값> --by <사람>` — history 줄이 기록이다. 증거: history 항목.
+5. **목록은 실측값으로 다시 만들고, 서버에서 만들지 않는다.** 사람이 `docker ps`·compose·`dpkg-query`·OS 버전을 붙이면 이미지·버전·패키지 이름만 남기고(환경 변수·비밀번호·해시는 뺀다) `security/registry.yaml` 이 가리키는 자리에 두고 `"$STRATA_PYTHON" "$STRATA_KIT/kb" security inventory --project <p> --env <e> --write` 로 차이를 보인다. 종류가 `snapshot` 인 서버는 붙여 넣을 것이 없다. 읽기 전용 Quilt 피스가 실측(OS·패키지·컨테이너)을 보내고, 허브가 목록 옆에 `<env>.snapshot.json` 을 쓰고, 매일 작업이 거기서 목록을 다시 만든다. 이때는 사람에게 실측을 청하지 않고 차이와 눈이 없는 줄(`packages`·`containers` — 피스가 읽지 못한 것, 또는 원천이 없는 rpm 패키지)을 읽는다. 서버에서 명령을 돌리지 않는 것은 그대로다. 증거: 차이 출력.
+6. **문턱은 명령으로만 바꾼다.** `"$STRATA_PYTHON" "$STRATA_KIT/kb" security grading set --project <p> [--env <e>] epss_threshold <값> --by <사람>` — history 줄이 기록이다. 증거: history 항목.
 7. **패치는 조건이 성립할 때만.** `patch plan <order>` 가 조건(코드 수준·다운타임 없음·수 분 내 교체·기록된 수락)을 말한다. `patch run` 은 조건 없이 거부한다. 수락이 필요한 실행은 사람의 수락이 오더에 먼저 기록돼야 한다. 증거: 오더의 계획과 실행 기록.
 
 ## 합리화
@@ -40,6 +40,6 @@
 ## 검증
 
 - 모든 행동이 그날 노트의 줄 또는 대조 id 를 가리킨다.
-- 목록을 바꾼 뒤 `python3 -m kb security inventory --all` 이 exit 0.
+- 목록을 바꾼 뒤 `"$STRATA_PYTHON" "$STRATA_KIT/kb" security inventory --all` 이 exit 0.
 - grading.yaml 의 history 가 바꾼 만큼만 늘었고, accepted-risks.yaml 행마다 reason·until·by 가 있다.
 - 서버나 제품 자신의 흐름에 손대지 않았다.

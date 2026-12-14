@@ -16,10 +16,10 @@
 2. **층을 읽습니다.** `system.md` 의 느낌과 무브, 그다음 `data/principles.md`, 그다음 화면이 나가는 플랫폼마다 `data/platform.md` 의 해당 절. 증거: 플랫폼 이름.
 3. **만들 때 — 코드보다 먼저 이름을 댑니다.** 어느 화면의 어떤 상태가 바뀌는지, 그 화면이 맡은 일, 이 변경이 쓰는 무브(토큰과 단계의 이름, 의도가 있을 때만 드러내기와 상태 규칙)를 말합니다. 단계에 없는 값은 손으로 넣지 않습니다. 가장 가까운 단계를 쓰거나 새 단계를 사람에게 제안합니다. 증거: 태스크나 답변에 있는 그 목록.
 4. **캡처합니다.** 변경이 닿는 상태에 대해 `checks.yaml` 의 캡처 명령을 돌립니다(출시 때는 모든 상태). 그 경로가 못 보는 것 — 네이티브 창, 메뉴 바 — 은 실행 중인 앱에서 보거나 사람에게 묻습니다. 증거: 캡처 경로.
-5. **스크립트를 돌립니다.** `python3 <이 스킬>/scripts/lint_tokens.py <프로젝트>/.strata/design/checks.yaml`. 출력 줄은 고치지 않고 보고에 넣습니다. 증거: 마지막 줄과 종료 코드.
+5. **스크립트를 돌립니다.** `"$STRATA_PYTHON" <이 스킬>/scripts/lint_tokens.py <프로젝트>/.strata/design/checks.yaml`. 출력 줄은 고치지 않고 보고에 넣습니다. 증거: 마지막 줄과 종료 코드.
 6. **판정합니다.** 캡처마다 기준 화면과 견줍니다: 느낌이 먼저, 그다음 화면과 상태, 깨진 원칙, 고치는 무브, 값은 마지막. 심각도는 blocking, misleading, inconsistent, polish 입니다(`data/protocol.md`). 원칙끼리 부딪치면 예외로 사람에게 올립니다. 증거: 보고 표.
 7. **사람과 함께 되적습니다.** 느낌, 새 단계, 예외, 캡처할 만한 상태는 사람이 문장을 받아들인 뒤에만 `system.md` 나 `checks.yaml` 에 들어갑니다. 증거: 더한 줄.
-8. **다음.** `python3 -m kb skills next design.system`: 지적이 일이 되면 strata.order, 화면에 고침이 아니라 방향이 필요하면 design.brief, strata.review, 또는 아무것도 안 함.
+8. **다음.** `"$STRATA_PYTHON" "$STRATA_KIT/kb" skills next design.system`: 지적이 일이 되면 strata.order, 화면에 고침이 아니라 방향이 필요하면 design.brief, strata.review, 또는 아무것도 안 함.
 
 ## 합리화
 

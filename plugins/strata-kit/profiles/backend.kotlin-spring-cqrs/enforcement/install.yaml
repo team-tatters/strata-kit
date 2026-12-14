@@ -1,0 +1,31 @@
+# What tools/install_checks.py installs for this profile (DEC-2026-12-10-05). Templates are in this folder.
+checks:
+  default: archunit
+  choices:
+    archunit:
+      title: ArchUnit test on the package segments (new projects with the profile's package structure)
+      needs: {BASE_PACKAGE: "the project's root package, e.g. com.example.app"}
+      files:
+        - {from: StrataRules.kt.template, to: "src/test/kotlin/{{BASE_PACKAGE_PATH}}/architecture/StrataRules.kt"}
+        - {from: StrataLayerRulesTest.kt.template, to: "src/test/kotlin/{{BASE_PACKAGE_PATH}}/architecture/StrataLayerRulesTest.kt"}
+      manual:
+        - "Add the test dependencies of $STRATA_KIT/profiles/backend.kotlin-spring-cqrs/enforcement/build.gradle.kts.snippet to build.gradle.kts"
+      run: "./gradlew test --tests '*StrataLayerRulesTest'"
+    archunit-layer-map:
+      title: ArchUnit test on a layer map (projects that keep their existing packages)
+      needs: {BASE_PACKAGE: "the project's root package, e.g. com.example.app"}
+      files:
+        - {from: StrataRules.kt.template, to: "src/test/kotlin/{{BASE_PACKAGE_PATH}}/architecture/StrataRules.kt"}
+        - {from: StrataLayerMapTest.kt.template, to: "src/test/kotlin/{{BASE_PACKAGE_PATH}}/architecture/StrataLayerMapTest.kt"}
+      manual:
+        - "Add the test dependencies of $STRATA_KIT/profiles/backend.kotlin-spring-cqrs/enforcement/build.gradle.kts.snippet to build.gradle.kts"
+        - "Write .strata/layer-map.yaml (path → layer); see the enforcement README, 'Introducing brownfield mode'"
+      run: "./gradlew test --tests '*StrataLayerMapTest'"
+    structcheck:
+      title: a Python structure check run by one test (no dependency to fetch; layers, references and names)
+      needs: {BASE_PACKAGE: "the project's root package, e.g. com.example.app"}
+      defaults: {IGNORED_PACKAGES: "", ROOT_OBJECTS: ""}   # comma lists: packages left out (generated code), objects allowed in the root package
+      files:
+        - {from: structcheck/structcheck.py.template, to: "tools/strata/structcheck.py"}
+        - {from: structcheck/StrataStructureTest.kt.template, to: "src/test/kotlin/{{BASE_PACKAGE_PATH}}/architecture/StrataStructureTest.kt"}
+      run: "python3 tools/strata/structcheck.py .   (and ./gradlew test, which runs it)"

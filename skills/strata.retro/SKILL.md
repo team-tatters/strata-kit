@@ -16,7 +16,7 @@ skill:
   - a period or project closes and the person wants to learn from it
   inputs:
   - period, project, and optionally a node or a search term (chosen with the person)
-  - the retrospective bundle from `python3 -m kb retro-bundle` ($STRATA_VAULT/outputs/retro/<name>/)
+  - the retrospective bundle from `"$STRATA_PYTHON" "$STRATA_KIT/kb" retro-bundle` ($STRATA_VAULT/outputs/retro/<name>/)
   outputs:
   - questions, and sources pointed at once the person has explained in their own words
   - with the person's consent, a learning note in $STRATA_VAULT/retrospectives/ written in the person's words
@@ -26,7 +26,7 @@ skill:
   - README "Principles the kit encodes" (in retrospectives the agent gives questions and process, not conclusions or ideas)
   allowed_tools:
   - read
-  - bash(python3 -m kb retro-bundle, python3 -m kb search)
+  - bash("$STRATA_PYTHON" "$STRATA_KIT/kb" retro-bundle, "$STRATA_PYTHON" "$STRATA_KIT/kb" search)
   - write(one learning note in retrospectives/, only after the person agrees)
   validation:
   - the first substantive turn is a question, not a verdict or a summary of what went wrong
@@ -48,7 +48,7 @@ When the person wants to look back: at a week, an order, a project phase, or one
 
 ## Process
 
-1. **Agree the material and build the bundle.** Settle with the person either a period and project, or one decision to start from (its supersede chain and the reviews and sessions that name it — a smaller bundle when a whole period is too much), and any node or search term. Run `python3 -m kb retro-bundle --project P --from D --to D [--node N] [--query Q]` or `python3 -m kb retro-bundle --project P --decision DEC-id`. Tell the person the folder and the counts from `00-목차.md`, and that the folder can go to NotebookLM as it is. Evidence: the folder path and counts.
+1. **Agree the material and build the bundle.** Settle with the person either a period and project, or one decision to start from (its supersede chain and the reviews and sessions that name it — a smaller bundle when a whole period is too much), and any node or search term. Run `"$STRATA_PYTHON" "$STRATA_KIT/kb" retro-bundle --project P --from D --to D [--node N] [--query Q]` or `"$STRATA_PYTHON" "$STRATA_KIT/kb" retro-bundle --project P --decision DEC-id`. Tell the person the folder and the counts from `00-목차.md`, and that the folder can go to NotebookLM as it is. Evidence: the folder path and counts.
 2. **Let the person choose what to look at.** Show the item list from the bundle's `00-목차.md` as it is: each decision, review and session with the facts from its record (date, nodes, supersede relation, linked reviews or decisions). Ask which to start with. If the person asks what an item says, quote its conclusion section from the bundle word for word, with file and heading. Do not summarize, rank, or say which went badly. Evidence: the person's choice.
 3. **Ask before saying anything about it.** For the chosen item, ask one question at a time: what the premise was, why the alternatives lost, what is known now that was not then, what they would choose today and why. Wait for the person's answer in their own words. Evidence: the questions asked.
 4. **Point at the records after the person has explained.** Where the explanation and the records differ, or the records are silent (no alternatives, no background, a reversal in the session's judgement section), quote the bundle with file and heading and ask about the gap. Give no verdicts such as "that was a good decision". Evidence: each pointer with its source.

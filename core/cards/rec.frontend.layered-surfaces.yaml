@@ -12,12 +12,12 @@ card:
     es: Capas de frontend desde la base hasta el shell de la app
     fr: Couches frontend de la fondation au shell applicatif
   claim:
-    en: UI code depends only upward through Foundation → Contract → DataState → Primitive UI → Semantic Component → Feature Block → Route Surface → App Shell. Data fetching lives in DataState; route surfaces compose feature blocks and own nothing else.
-    ko: UI 코드는 Foundation → Contract → DataState → Primitive UI → Semantic Component → Feature Block → Route Surface → App Shell 방향으로만 의존한다. 데이터 호출은 DataState 에 있고, 라우트 표면은 기능 블록을 조합할 뿐 다른 것을 소유하지 않는다.
-    ja: UIコードは Foundation → … → App Shell の方向にのみ依存する。データ取得は DataState に置く。
-    zh: UI 代码只沿 Foundation → … → App Shell 方向依赖；数据获取位于 DataState。
-    es: El código de UI solo depende hacia arriba por Foundation → … → App Shell; la obtención de datos vive en DataState.
-    fr: Le code UI ne dépend que vers le haut via Foundation → … → App Shell ; la récupération de données vit dans DataState.
+    en: UI code is layered Foundation → Contract → DataState → Primitive UI → Semantic Component → Feature Block → Route Surface → App Shell, and each layer references only the layers its table allows (the table is a graph, not a line). Data fetching lives in DataState; route surfaces compose feature blocks, may prefetch on the server, and own nothing else.
+    ko: UI 코드는 Foundation → Contract → DataState → Primitive UI → Semantic Component → Feature Block → Route Surface → App Shell 로 층을 나누고, 각 층은 표가 허용한 층만 참조한다(표는 한 줄이 아니라 그래프다). 데이터 호출은 DataState 에 있고, 라우트 표면은 기능 블록을 조합하고 서버에서 미리 받을 수 있을 뿐 다른 것을 소유하지 않는다.
+    ja: UIコードは Foundation → … → App Shell の層に分け、各層は表が許す層だけを参照する(表は一列ではなくグラフ)。データ取得は DataState に置き、ルート面は機能ブロックを組み立ててサーバーで先読みするだけで、ほかは所有しない。
+    zh: UI 代码按 Foundation → … → App Shell 分层，每层只引用表中允许的层(该表是图而非一条线)。数据获取位于 DataState；路由面只组合功能块、可在服务器端预取，不拥有其他东西。
+    es: El código de UI se organiza en capas Foundation → … → App Shell y cada capa solo referencia las capas que su tabla permite (la tabla es un grafo, no una línea). La obtención de datos vive en DataState; las superficies de ruta componen bloques de funcionalidad, pueden precargar en el servidor y no poseen nada más.
+    fr: Le code UI est organisé en couches Foundation → … → App Shell et chaque couche ne référence que les couches que sa table autorise (la table est un graphe, pas une ligne). La récupération de données vit dans DataState ; les surfaces de route composent les blocs fonctionnels, peuvent précharger côté serveur et ne possèdent rien d'autre.
   applies_when:
   - en: Apps with more than a handful of screens or a shared component set
     ko: 화면이 여럿이거나 공유 컴포넌트 셋이 있는 앱

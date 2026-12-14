@@ -353,6 +353,17 @@ def identify_layer(file_path, rules, project_type, project_root=None):
         if directory and directory in file_path:
             return layer_name, layer_config, layers
 
+    # 3) Kotlin/Java without layer-map mappings (greenfield, StrataLayerRulesTest): the package declaration against each
+    #    layer's kotlin package_identifier — a JVM package path never contains the layer-rules directory names
+    if file_path.endswith(JVM_EXT) and not _map_mappings(load_project_layer_map(project_root) if project_root else None):
+        try:
+            pkg = _jvm_package_of(_read(file_path))
+        except OSError:
+            pkg = None
+        name, _ = jvm_layer_by_package(pkg or "", layers)
+        if name:
+            return name, layers.get(name) or {}, layers
+
     return None, None, None
 
 
@@ -382,6 +393,11 @@ def extract_imports(file_path):
         imports.extend(re.findall(r'^import\s+(?:[\w.]+\s+)?"([^"]+)"', content, re.M))
         return imports
 
+    if file_path.endswith(JVM_EXT):
+        # Kotlin/Java: import a.b.C · import a.b.C as D · import a.b.* · (Java) import static a.b.C.m
+        imports.extend(re.findall(r'^\s*import\s+(?:static\s+)?((?:\w+\.)*\w+(?:\.\*)?)', content, re.M))
+        return list(dict.fromkeys(imports))
+
     if file_path.endswith(JS_EXT):
         # import … from 'x' (also across lines and `import type`), export … from 'x', side-effect import 'x'
         imports.extend(re.findall(r'^\s*(?:import|export)\s+(?:type\s+)?[^;\'"]*?\bfrom\s+[\'"]([^\'"]+)[\'"]', content, re.M | re.S))
@@ -401,20 +417,138 @@ def extract_imports(file_path):
 
 
 JS_EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
+JVM_EXT = (".kt", ".kts", ".java")
+
+
+def _jvm_package_of(text):
+    m = re.search(r'^\s*package\s+([\w.]+)', text or "", re.M)
+    return m.group(1) if m else None
+
+
+def _jvm_import_package(imp):
+    """The package part of a JVM import: segments up to the first one that names a class (upper case) or '*'."""
+    out = []
+    for seg in imp.split("."):
+        if seg == "*" or seg[:1].isupper():
+            break
+        out.append(seg)
+    return ".".join(out)
+
+
+def _package_identifier(cfg):
+    lp = ((cfg or {}).get("naming") or {}).get("language_patterns") or {}
+    kt = lp.get("kotlin") if isinstance(lp, dict) else None
+    ident = kt.get("package_identifier") if isinstance(kt, dict) else None
+    return ident if isinstance(ident, str) and ident.strip(".") else None
+
+
+def _identifier_index(pkg, ident):
+    """ArchUnit packageIdentifier '..data..' (or '..a.b..'): the index just after the first contiguous match of its
+    segments inside the package, or -1."""
+    want = [s for s in ident.strip(".").split(".") if s]
+    segs = pkg.split(".") if pkg else []
+    for i in range(len(segs) - len(want) + 1):
+        if segs[i:i + len(want)] == want:
+            return i + len(want)
+    return -1
+
+
+def jvm_layer_by_package(pkg, layers):
+    """Greenfield JVM mode (StrataLayerRulesTest): the layer whose kotlin package_identifier matches the package — the
+    backend.kotlin-spring-cqrs profile mapping. Returns (layer_name, domain segment or None), or (None, None)."""
+    for name, cfg in (layers or {}).items():
+        ident = _package_identifier(cfg) if isinstance(cfg, dict) else None
+        if not ident:
+            continue
+        i = _identifier_index(pkg, ident)
+        if i >= 0:
+            segs = pkg.split(".")
+            return name, (segs[i] if i < len(segs) else None)
+    return None, None
+
+
+_JVM_INDEX = {}
+
+
+def _jvm_source_index(project_root):
+    """directory → JVM source files in it (repo-relative), built once per process from the repository's code files."""
+    if project_root not in _JVM_INDEX:
+        idx = {}
+        for rel in _code_files(project_root):
+            if rel.endswith(JVM_EXT):
+                idx.setdefault(os.path.dirname(rel.replace("\\", "/")), []).append(rel)
+        _JVM_INDEX[project_root] = idx
+    return _JVM_INDEX[project_root]
+
+
+def resolve_jvm_import(imp, project_root):
+    """A Kotlin/Java import → the repository source file that declares it, by the package-as-directory layout; None
+    for a library class. Brownfield mode: the layer map then places that file, as StrataLayerMapTest does in CI."""
+    pkg = _jvm_import_package(imp)
+    if not pkg or not project_root:
+        return None
+    pdir = pkg.replace(".", "/")
+    rest = imp[len(pkg):].lstrip(".").split(".")
+    cls = rest[0] if rest and rest[0] and rest[0] != "*" else None
+    hits = []
+    for d, files in _jvm_source_index(project_root).items():
+        if d == pdir or d.endswith("/" + pdir):
+            hits += files
+    if not hits:
+        return None
+    if cls:
+        named = [f for f in hits if os.path.splitext(os.path.basename(f))[0] == cls]
+        hits = named or hits    # Kotlin may declare a class in a file of another name: the package directory decides
+    return os.path.join(project_root, sorted(hits)[0])
+
+
+def _jvm_violations(imp, file_path, layer_name, can_reference, cross_reference, layers, feature_root, layer_map, project_root):
+    """One Kotlin/Java import, resolved through the layer map (brownfield: the import's source file, placed by the
+    mappings) or, with no mappings, through the package_identifier of each layer (greenfield). Library imports and
+    targets no layer places are not judged. ArchUnit in CI stays the authoritative check; this is the edit-time echo."""
+    if layer_map and _map_mappings(layer_map):
+        target = resolve_jvm_import(imp, project_root)
+        if target is None or out_of_scope(target, layer_map):
+            return []
+        t_layer = identify_layer_from_map(target, layer_map)
+        a = extract_domain(file_path, feature_root) if feature_root and feature_root in file_path else None
+        b = extract_domain(target, feature_root) if feature_root and feature_root in target else None
+        where = f" — {os.path.relpath(target, project_root)}"
+    else:
+        t_layer, b = jvm_layer_by_package(_jvm_import_package(imp), layers)
+        _, a = jvm_layer_by_package(_jvm_package_of(_read(file_path)) or "", layers)
+        where = ""
+    if not t_layer or t_layer.startswith("_") or t_layer not in layers:
+        return []
+    if t_layer == layer_name:
+        if not cross_reference and a and b and a != b:
+            return [{"import": imp, "target_layer": t_layer, "type": "cross_reference",
+                     "message": f"{layer_name} 간 상호참조 위반: {a} → {b}"}]
+        return []
+    if t_layer not in can_reference:
+        return [{"import": imp, "target_layer": t_layer, "type": "dependency_direction",
+                 "message": f"{layer_name}에서 {t_layer} 참조 불가. 허용: {can_reference}{where}"}]
+    return []
 
 
 def check_violations(file_path, layer_name, layer_config, active_layers, feature_root=None, layer_map=None, project_root=None):
     """TS/JS with a layer-map: each import is resolved to a path (relative, tsconfig paths, workspace package) and the
     layer-map mappings name its layer — the way dependency-cruiser does in CI (MB-strata-kit-2026-041), so an alias
     import is checked like a relative one. An import that does not resolve and every other language fall back to the
-    old guess (imports starting with './' or 'src/', target layer from layer-rules directory names)."""
+    old guess (imports starting with './' or 'src/', target layer from layer-rules directory names). Kotlin/Java imports
+    are packages, never './' paths: they go through _jvm_violations (layer map, else package_identifier)."""
     violations = []
     can_reference = layer_config.get("can_reference", [])
     cross_reference = layer_config.get("cross_reference", True)
     layers = active_layers or {}
     by_map = bool(layer_map and layer_map.get("mappings")) and file_path.endswith(JS_EXT) and project_root
 
+    jvm = file_path.endswith(JVM_EXT)
     for imp in extract_imports(file_path):
+        if jvm:
+            violations += _jvm_violations(imp, file_path, layer_name, can_reference, cross_reference, layers, feature_root,
+                                          layer_map, project_root)
+            continue
         if by_map:
             from kb.legacy.import_resolver import as_file, resolve
             target = resolve(imp, file_path, project_root)

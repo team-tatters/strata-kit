@@ -16,6 +16,9 @@ SCRIPT = KIT / "kb" / "legacy" / "session_handoff.sh"
 FAKE = """#!{py}
 import os, sys
 a = sys.argv[1:]
+if len(a) >= 2 and a[0].endswith("/kb") and a[1] == "coverage-gate" and os.environ.get("GATE_BLIND"):
+    print("커버리지 게이트 — 판정 불가 (깨끗함이 아님): git 저장소가 아니다")
+    sys.exit(3)
 if len(a) >= 2 and a[0].endswith("/kb") and a[1] == "coverage-gate":
     out = a[a.index("--save") + 1]
     open(out, "w", encoding="utf-8").write(open(os.environ["GATE_FIXTURE"], encoding="utf-8").read())
@@ -42,10 +45,10 @@ class HandoffGateTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_handoff(self, gate: dict, slug: str):
+    def run_handoff(self, gate: dict, slug: str, **extra):
         self.fixture.write_text(json.dumps(gate, ensure_ascii=False), encoding="utf-8")
         env = {**os.environ, "STRATA_VAULT": str(self.vault), "STRATA_PYTHON": str(self.fake),
-               "GATE_FIXTURE": str(self.fixture)}
+               "GATE_FIXTURE": str(self.fixture), **extra}
         p = subprocess.run(["bash", str(SCRIPT), slug], cwd=self.project, env=env, capture_output=True, text=True)
         files = list((self.vault / "projects" / "demo" / "sessions").glob(f"session-*-{slug}.md"))
         return p, files[0].read_text(encoding="utf-8") if files else ""
@@ -67,6 +70,13 @@ class HandoffGateTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertNotIn("no-go", body)
         self.assertNotIn("no-go", p.stderr)
+
+
+    def test_a_gate_that_saw_nothing_says_so_in_the_handoff(self):
+        # order 2026.12.13-02: indeterminate is not clean — the line goes into the body instead of nothing
+        p, body = self.run_handoff({}, "blind", GATE_BLIND="1")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("> 커버리지: 판정 불가 (깨끗함이 아님): git 저장소가 아니다", body)
 
 
 if __name__ == "__main__":

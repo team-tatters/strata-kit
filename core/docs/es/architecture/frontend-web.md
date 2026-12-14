@@ -22,7 +22,7 @@ La relación entre capas es un DAG, no un único árbol lineal.
 | Primitive UI | Foundation |
 | Semantic Component | Foundation, Contract, Primitive UI |
 | Feature Block | Foundation, Contract, DataState, Primitive UI, Semantic Component |
-| Route Surface | Foundation, Contract, Feature Block, App Shell |
+| Route Surface | Foundation, Contract, DataState (solo precarga del lado del servidor), Feature Block, App Shell |
 | App Shell | Foundation, Contract, DataState, Primitive UI, Semantic Component |
 
 ## Variants
@@ -114,7 +114,7 @@ Se encarga del punto de entrada por URL, los route params, la frontera de permis
 **Reglas:**
 - Coloca Feature Block — en principio una sola Section. Si hay dos o más, se añade un componente de ensamblado `{RouteName}Page`. Ese componente de ensamblado es una Route Surface esté donde esté (routes o features); en el layer-map, su mapeo va antes del mapeo de Feature Block.
 - No se exporta como UI reutilizable.
-- Las llamadas directas a transport están prohibidas. Las llamadas a hooks de DataState también — DataState no figura en `can_reference`.
+- Las llamadas directas a transport están prohibidas. DataState solo se usa para la precarga del lado del servidor — se llama a `queryClient.prefetchQuery` con la factoría de keys y las opciones de consulta de DataState y se pasa con `HydrationBoundary`. Los hooks de DataState de cliente (`use…Query`, `use…Mutation`) y las llamadas de mutación están prohibidos, y la regla de diff `no-client-datastate-in-route` comprueba las líneas nuevas (DEC-2026-12-09-12).
 
 Las reglas de archivos de cada router se definen en la convention del framework, no en Core.
 

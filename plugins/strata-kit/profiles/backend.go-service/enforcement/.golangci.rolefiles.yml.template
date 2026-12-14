@@ -1,0 +1,48 @@
+# strata-kit backend.go-service enforcement for a project that keeps an older layout (the convention's
+# 'Code that is already there'): one feature package per domain under internal/, layers as role files.
+#   - Only usecase.go and http.go reach another module package; every other file of an internal package imports
+#     nothing of this module except the shared packages (internal/kit, internal/platform).
+#   - The shared packages do not import domain packages (kit imports nothing of this module).
+#   - No internal package imports cmd; cmd wires everything (no rule).
+# Installed as .golangci.yml by tools/install_checks.py --choice depguard-rolefiles, which replaces {{MODULE}} with the module path (go.mod).
+# A project with other shared packages adds them to both `allow` lists.
+# Not expressible as imports, left to review and tests: a use case or a handler touching a store of its own package,
+# and same-tier references inside one package.
+# Test files (*_test.go) are left out ("!$test"). Only depguard runs here, so
+# `kb enforce run --family layers -- golangci-lint run ./...` counts layer findings alone; run go vet and the tests separately.
+version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        roles-stay-in-their-domain:
+          list-mode: lax
+          files: ["**/internal/**", "!**/internal/kit/**", "!**/internal/platform/**", "!**/usecase.go", "!**/http.go", "!$test"]
+          allow:
+            - "{{MODULE}}/internal/kit"
+            - "{{MODULE}}/internal/platform"
+          deny:
+            - pkg: "{{MODULE}}/internal"
+              desc: "only usecase.go and http.go reach another domain package; pass what is needed in as a small interface declared here"
+            - pkg: "{{MODULE}}/cmd"
+              desc: "internal packages must not import cmd; cmd wires them"
+        use-cases-do-not-import-cmd:
+          files: ["**/internal/**/usecase.go", "**/internal/**/http.go"]
+          deny:
+            - pkg: "{{MODULE}}/cmd"
+              desc: "internal packages must not import cmd; cmd wires them"
+        shared-packages-know-no-domain:
+          list-mode: lax
+          files: ["**/internal/kit/**", "**/internal/platform/**", "!$test"]
+          allow:
+            - "{{MODULE}}/internal/kit"
+          deny:
+            - pkg: "{{MODULE}}/internal"
+              desc: "kit and platform are below the domains: kit imports nothing of this module, platform only kit"
+            - pkg: "{{MODULE}}/cmd"
+              desc: "internal packages must not import cmd"
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

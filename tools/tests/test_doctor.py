@@ -130,7 +130,7 @@ class DoctorTest(unittest.TestCase):
     def test_enforcement_install(self):
         enf = self.project / ".strata" / "enforcement"; enf.mkdir()
         want = doctor.enforcement_templates("frontend.next-web")
-        self.assertEqual(len(want), 4)
+        self.assertEqual(len(want), 5)   # depcruise ×2, diff rules ×2, layer map (DEC-2026-12-09-12)
         for w in want:
             (enf / w).write_text("x")
         msg = lambda: next(i.message for i in doctor.check_enforcement(self.project, vault=self.vault) if i.key == "install")
@@ -141,6 +141,19 @@ class DoctorTest(unittest.TestCase):
         self.assertEqual(msg(), "검사기 설치 안 됨")
         self.profile("core.generic")
         self.assertIn("기준이 없습니다", msg())
+
+    # a profile's alternative templates (greenfield StrataLayerRulesTest · brownfield StrataLayerMapTest): one of them is enough
+    def test_enforcement_alternatives_count_once(self):
+        self.profile("backend.kotlin-spring-cqrs")
+        enf = self.project / ".strata" / "enforcement"; enf.mkdir()
+        msg = lambda: next(i for i in doctor.check_enforcement(self.project, vault=self.vault) if i.key == "install")
+        (enf / "StrataRules.kt").write_text("x"); (enf / "StrataLayerRulesTest.kt").write_text("x")
+        self.assertEqual(msg().message, "검사기 설치됨")
+        self.assertIn("2개 중 2개", msg().evidence)
+        (enf / "StrataLayerRulesTest.kt").unlink(); (enf / "StrataLayerMapTest.kt").write_text("x")
+        self.assertEqual(msg().message, "검사기 설치됨")
+        (enf / "StrataLayerMapTest.kt").unlink()
+        self.assertIn("설치 불완전 — 빠짐: StrataLayerRulesTest.kt 또는 StrataLayerMapTest.kt", msg().message)
 
     # acceptance 6 — run evidence from the violations ledger, and active without evidence
     def test_enforcement_run_evidence(self):

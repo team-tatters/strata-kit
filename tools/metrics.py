@@ -61,11 +61,20 @@ def _ts(v) -> datetime | None:
         return None
 
 
+def _ctx(u: dict) -> int:
+    return sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+
+
 def session_row(path: Path) -> dict:
-    """Counters for one transcript. Assistant lines repeat their usage once per content block: count each message id once."""
+    """Counters for one transcript. Assistant lines repeat their usage once per content block: count each message id once,
+    with the LAST usage seen for it — headless stream-json writes a message as several lines and only the last carries its
+    full output count (the first is a fraction; 2026-12-09 smoke run: 182 counted against 15,761 in the result). When the
+    run ends with a `result` event, its usage totals replace the summed ones, and its thinking tokens are kept."""
     row: dict = {"tool_calls": 0, "approvals_by_person": 0, "denials": {}, "tool_errors": 0, "skills": {}}
     seen, first_ts, last_ts, session_id = set(), None, None, None
-    turns = out_tok = ctx_tok = 0
+    usage_by_mid: dict = {}
+    turns = 0
+    result_usage = None
     edited = False
     for line in path.open(encoding="utf-8", errors="replace"):
         if "loaded" not in row and "core revision: " in line:
@@ -88,11 +97,11 @@ def session_row(path: Path) -> dict:
         if t == "assistant" and not d.get("isSidechain"):
             mid = m.get("id")
             u = m.get("usage") or {}
-            if mid and mid not in seen and u:
-                seen.add(mid); turns += 1
-                ctx = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
-                if turns == 1: row["first_turn_context_tokens"] = ctx
-                out_tok += int(u.get("output_tokens") or 0); ctx_tok += ctx
+            if mid and u:
+                if mid not in seen:
+                    seen.add(mid); turns += 1
+                    if turns == 1: row["first_turn_context_tokens"] = _ctx(u)
+                usage_by_mid[mid] = u
             for c in m.get("content") or []:
                 if isinstance(c, dict) and c.get("type") == "tool_use":
                     row["tool_calls"] += 1
@@ -100,7 +109,8 @@ def session_row(path: Path) -> dict:
                         s = str((c.get("input") or {}).get("skill", "?")); row["skills"][s] = row["skills"].get(s, 0) + 1
                     if c.get("name") in EDIT_TOOLS and not edited:
                         edited = True
-                        row["turns_before_first_edit"] = turns; row["output_tokens_before_first_edit"] = out_tok
+                        row["turns_before_first_edit"] = turns
+                        row["output_tokens_before_first_edit"] = sum(int(v.get("output_tokens") or 0) for v in usage_by_mid.values())
         elif t == "user":
             pd = d.get("permissionDecision")
             if isinstance(pd, dict) and str(pd.get("source", "")).startswith("user") and pd.get("decision") == "accept":
@@ -115,9 +125,16 @@ def session_row(path: Path) -> dict:
             if d.get("total_cost_usd") is not None: row["cost_usd"] = round(d["total_cost_usd"], 4)
             if d.get("duration_ms") is not None: row["minutes"] = round(d["duration_ms"] / 60000, 1)
             if d.get("is_error") is not None: row["run_error"] = bool(d["is_error"])
+            if isinstance(d.get("usage"), dict): result_usage = d["usage"]
         elif t == "cost-state":
             for src, dst in (("totalCostUSD", "cost_usd"), ("totalLinesAdded", "lines_added"), ("totalLinesRemoved", "lines_removed")):
                 if d.get(src) is not None: row[dst] = round(d[src], 4) if isinstance(d[src], float) else d[src]
+    out_tok = sum(int(v.get("output_tokens") or 0) for v in usage_by_mid.values())
+    ctx_tok = sum(_ctx(v) for v in usage_by_mid.values())
+    if result_usage:   # the run's own totals
+        out_tok = int(result_usage.get("output_tokens") or 0); ctx_tok = _ctx(result_usage)
+        details = result_usage.get("output_tokens_details") or {}
+        if details.get("thinking_tokens") is not None: row["thinking_tokens"] = int(details["thinking_tokens"])
     row.update({"session": session_id or path.stem, "assistant_turns": turns, "output_tokens": out_tok, "context_tokens": ctx_tok,
                 "edited": edited})
     if first_ts:

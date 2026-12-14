@@ -121,7 +121,7 @@ Worker 태스크에 실행 **추론 등급(reasoning tier)**을 명시합니다.
 | **standard** (표준) | 기존 패턴 답습, 단일 레이어 CRUD, 테스트, 문서화 | 낮음 | REST Docs, QueryService 추가, KB 문서 |
 | **light** (경량) | 문서 검색, 규칙 조회, 단순 요약 | 최저 | KB 검색, 핸드오프 요약 |
 
-> **등급→모델 매핑은 Core가 아니라 도구 어댑터의 책임이다.** (어댑터 예시 — Claude: `deep→Opus`, `standard→Sonnet`, `light→Haiku`. 이 매핑은 어댑터 맥락이며 Core 규칙이 아니다.)
+> **등급→모델 매핑은 Core가 아니라 도구 어댑터의 책임이다.** Claude 어댑터의 매핑 표는 `tools/gen_claude_plugin.py` 의 `MODEL_TIERS` 한 곳에 있다. 프로젝트 프로필 매니페스트(`.strata/profile.yaml`)에 `model_tiers: on` 을 두면(마법사 `recommend --model-tiers on`) 마법사가 그 표와 배정 지침을 CLAUDE.md 에 싣는다. 기본은 꺼짐이다(DEC-2026-12-09-15). 이 매핑은 어댑터 맥락이며 Core 규칙이 아니다.
 
 ### 모델 선택 의사결정 트리
 

@@ -8,10 +8,14 @@ Produces:
   instructions/<role>.<locale>.md   developer-instructions text per role (Quilt passes it on thread/start)
   AGENTS.snippet.md                 the paragraph a project's root AGENTS.md should carry for Codex
   README.md                         install notes and the revision stamp
-Codex has no reliable hook surface in this kit's scope: deterministic checks run in CI, git hooks and the Quilt gate.
+  hooks.json                        SessionStart prints the strata header, PreCompact snapshots the active file — for
+                                    $CODEX_HOME/hooks.json (or a project's .codex/hooks.json); both go through the
+                                    kit's runner, sh "$STRATA_KIT/tools/plugin_run.sh", so STRATA_KIT must name the
+                                    kit (a clone, or an installed plugin folder that carries the engine)
+Deterministic checks (layer, naming) stay in CI, git hooks and the Quilt gate, not in Codex hooks.
 """
 from __future__ import annotations
-import argparse, re, shutil, subprocess, sys
+import argparse, json, re, shutil, subprocess, sys
 from datetime import date
 from pathlib import Path
 import yaml
@@ -58,14 +62,23 @@ def main() -> int:
         lines += ["", "## Constitution (must cards)", ""] + [f"- {c}" for c in const.get("articles", [])]
         lines += ["", "## Entry", "", "Invoke `$using-strata` before the first action unless dispatched for one concrete task.", ""]
         (out / "instructions" / f"{r['id']}.{a.locale}.md").write_text("\n".join(lines), encoding="utf-8")
+    # Codex runs a hook in the session's folder and adds its plain text to the context (measured 2026-12-11, codex 0.174):
+    # the same runner and the same header text as the Claude Code plugin. additionalContextLimit 0: the header is not cut.
+    run = 'sh "$STRATA_KIT/tools/plugin_run.sh"'
+    (out / "hooks.json").write_text(json.dumps({"hooks": {
+        "SessionStart": [{"matcher": "startup|resume|clear|compact", "hooks": [{"type": "command", "command": f"STRATA_HARNESS=codex {run} header", "timeout": 30, "additionalContextLimit": 0}]}],
+        "PreCompact": [{"hooks": [{"type": "command", "command": f"{run} pre-compact", "timeout": 10}]}],
+        # after a shell command: both a passing and a failing command arrive as PostToolUse with the output and no exit
+        # code (read with a logging hook, codex 0.174, 2026-12-12) — the record says unknown where the output does not tell
+        "PostToolUse": [{"matcher": "", "hooks": [{"type": "command", "command": f"STRATA_HARNESS=codex {run} tool-hook", "timeout": 10}]}]}}, indent=2) + "\n", encoding="utf-8")
     (out / "AGENTS.snippet.md").write_text("\n".join([stamp, "## Codex", "",
         "- Skills are installed under `.codex/skills/`; invoke them by name (`$using-strata`, `$strata.spec`, ...).",
         "- `$using-strata` runs first in every thread; it prints the strata header and routes the task.",
-        "- Hooks are not relied on: layer and naming checkers run in CI and git pre-commit; approvals go through the Quilt gate when the thread runs under Quilt.",
+        "- With `hooks.json` installed the strata header arrives at session start; layer and naming checkers run in CI and git pre-commit, and approvals go through the Quilt gate when the thread runs under Quilt.",
         f"- Constitution {const.get('version')} ({len(const.get('articles', []))} must cards), core revision `{core_rev}`.", ""]), encoding="utf-8")
     (out / "README.md").write_text("\n".join([stamp, "# strata-kit (Codex bundle)", "",
         f"Generated from strata-kit core revision `{core_rev}` for locale `{a.locale}`. Regenerate with `tools/gen_codex_bundle.py`.", "",
-        "Install: copy `.codex/skills/` into the project (or `~/.codex/skills/` for all projects); append `AGENTS.snippet.md` to the root AGENTS.md; Quilt passes `instructions/<role>.<locale>.md` as developer instructions on thread/start.", ""]), encoding="utf-8")
+        "Install: copy `.codex/skills/` into the project (or `~/.codex/skills/` for all projects); append `AGENTS.snippet.md` to the root AGENTS.md; copy `hooks.json` to `~/.codex/hooks.json` (or the project's `.codex/hooks.json`), set `STRATA_KIT` to the kit and trust the hooks with `/hooks` (non-interactive runs: `--dangerously-bypass-hook-trust`); Quilt passes `instructions/<role>.<locale>.md` as developer instructions on thread/start.", ""]), encoding="utf-8")
     print(f"codex bundle written to {out}: {n} skills, {len(roles.get('roles', []))} role instructions, core {core_rev}, locale {a.locale}")
     return 0
 

@@ -31,7 +31,7 @@ Each time a layer moves up into a package (design system → Contract → DataSt
 
 | File | Role |
 |---|---|
-| `check-swift-layers.py.template` | The checker. No dependency besides PyYAML. `--summary` classification · `--all` everything · `--file` one file · `--changed` git changes · `--style` regex rules · `--write-baseline`/`--ignore-known` freeze · `--json` · stdin hook |
+| `check-swift-layers.py.template` | The checker. No dependency besides PyYAML (without it, or without a readable layer-map and layer-rules, the run exits 1 with `[strata] indeterminate:` — never a silent pass; wrap it with `kb enforce run --family layers --violation-exit 2`). `--summary` classification · `--all` everything · `--file` one file · `--changed` git changes · `--style` regex rules · `--write-baseline`/`--ignore-known` freeze · `--json` · stdin hook |
 | `Package.swift.template` | Skeleton of one SPM package per layer — pins the dependency direction in the compiler through `dependencies:` |
 | `swiftlint-strata.yml.template` | The same rules as `custom_rules`, for projects that use SwiftLint |
 | `swift-format.json.template` | Settings for the swift-format built into Xcode 16+ (`.swift-format`) |
@@ -40,12 +40,12 @@ Each time a layer moves up into a package (design system → Contract → DataSt
 ## Applying
 
 1. `check-swift-layers.py.template` → the project's `tools/check-swift-layers.py` (drop the suffix). Keep the project copy identical to the template (diff 0).
-2. `templates/strata-config/layer-map.frontend-swiftui.yaml.template` → `.strata/layer-map.yaml` (`variant: mobile`). Put the roots to check in `swift.sources`; classify `mappings` **by role** (keep the directories as they are); Feature domains form a `/` tree such as `today/mood`.
+2. `enforcement/layer-map.yaml.template` → `.strata/layer-map.yaml` (`variant: mobile`). Put the roots to check in `swift.sources`; classify `mappings` **by role** (keep the directories as they are); Feature domains form a `/` tree such as `today/mood`.
 3. `python3 tools/check-swift-layers.py --project-root . --summary` — add mappings until nothing is unmapped.
 4. Copy the sources each `project.yml` target shares into `targets.shared`. For DataState, set `stateful: true` and document that instances are separate.
 5. `--all` lists violations. Sort them three ways: fix now / register in `exceptions:` with a DEC id / freeze with `--write-baseline .strata/known-violations.json`.
 6. CI: `python3 tools/check-swift-layers.py --project-root . --all --style --ignore-known .strata/known-violations.json`.
-7. Edit hook: put `templates/settings/project.swift.json.template` into `.claude/settings.json`. The checker reads `tool_name` from stdin: for Write/Edit it checks the one file in `file_path`, for Bash it falls back to `--changed`.
+7. Edit hook: put `enforcement/settings.json.template` into `.claude/settings.json`. The checker reads `tool_name` from stdin: for Write/Edit it checks the one file in `file_path`, for Bash it falls back to `--changed`.
 8. Package ladder: use `Package.swift.template` to move up in the order design system → Contract → DataState, and update `swift.sources`, mappings and the baseline at each step.
 
 The rules are read from `$STRATA_KIT/core/rules/layer-rules.yaml` (default `~/workspace/strata-kit`). If they live

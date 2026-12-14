@@ -16,7 +16,7 @@
 2. **参考。** 对每个参考，询问本人最先注意到什么、其中是什么造成了这种感觉、它是否属于这项工作。把答案写在链接旁边。如果项目或品牌有品味笔记和表现笔记(design.taste)，写明这项工作依托的品味条目(#tag)和技法。本人按原文认可的反应或拒绝，经由 design.taste 作为来自这份简报的信号写入品味笔记。证据：References 部分。
 3. **自己做或委托。** 由本人设计，或由代理在简报范围内起草。代理提出的选项要标明是代理的；由本人选择。在 `data/adapters.md` 中读取与简报类别对应的适配器：幻灯片、报告和信息图用文档适配器（论证、行动式标题、图表与结构的选择）；网页和应用在本人选了外部设计技能时用该技能，否则用该文件里简短的备用规则 — 二者不同时使用。交付物是网页或应用界面且本人愿意时，使用本人已经安装的设计技能 — 例如 Taste Skill（Leonxlnx/taste-skill，`design-taste-frontend`）或 Impeccable（pbakaus/impeccable）。先问用哪个，不要自己安装。把简报的目的、受众和约束，以及项目或品牌已有的原语和技法交给它（Taste Skill 用 `--keep palette,type`，Impeccable 用 `DESIGN.md`）。那个技能选的是代理一方的选项，不是本人的品味；决定的仍是简报的验收标准和本人的判定（DEC-2026-11-01-12）。证据：草稿、用到的技能（如有）和本人的选择。
 4. **判定。** 把 `data/adapters.md` 中的通用检查作为代理的建议，提出来当作验收标准的候选；只有本人选中的才进入标准。每条验收标准由本人判定，并写下其结论。未通过的标准会把作品退回到造成问题的那一步 — 目的、内容顺序、层级、版式、数值或焦点 — 而不只是显现问题的那个地方。在 Deliverable 部分用 `design_ref`（`kind`、`ref`、`version`）指向结果。当结果进入产品时，产品自己的流程从这个 `design_ref` 接手。证据：判定和引用。
-5. **下一步。** `python3 -m kb skills next design.brief`：产生了要记录的反应或拒绝时用 design.taste，交付物进入产品时用 strata.order，或 strata.review，或什么都不做。
+5. **下一步。** `"$STRATA_PYTHON" "$STRATA_KIT/kb" skills next design.brief`：产生了要记录的反应或拒绝时用 design.taste，交付物进入产品时用 strata.order，或 strata.review，或什么都不做。
 
 ## 借口与反驳
 

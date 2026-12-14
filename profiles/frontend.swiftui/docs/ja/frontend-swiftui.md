@@ -23,8 +23,8 @@ SwiftUI は Core の必須前提ではない。Core は「どの責務がどの�
 |---|---|---|---|
 | Foundation | トークン enum（`Color`・`Font`・spacing）、純粋な `Shape`、定数 enum、タイムゾーンのような純粋ユーティリティ | `enum {Name}Tokens` · `static let` のみ | `ObservableObject`、I/O、`UserDefaults`、ビュー |
 | Contract | `Codable` モデル・DTO、画面状態値 `{Name}UiState`、純粋な計算ルール（`enum` + `static func`）、ディープリンクパーサー、ポートプロトコル | 値型 · `import Foundation` のみ | SwiftUI の import、色・アイコンのような**表示プロパティ**、**`ViewModel` という名前**（モバイルでは状態所有者を意味する） |
-| DataState | `Store`（メインアクターの状態所有者）+ `Repository`/`Service`/`Session`（隔離された I/O） | `@MainActor final class {Name}Store: ObservableObject` · `actor {Name}Repository` | ビューのレンダリング、他ドメインの Store の直接参照 |
-| Primitive UI | デザインシステムパッケージの、ドメインを知らないビュー（Button・Chip・Row・TabBar） | `public struct {Name}: View` · 軸（variant・intent・size）の props · **必ず別パッケージ** | ドメインモデル、Store |
+| DataState | `Store`（メインアクターの状態所有者）+ `Repository`/`Service`/`Session`（隔離された I/O） | `@MainActor @Observable final class {Name}Store` · `{Name}Repository`（目標: `actor`） | ビューのレンダリング、他ドメインの Store の直接参照 |
+| Primitive UI | デザインシステムパッケージの、ドメインを知らないビュー（Button・Chip・Row・TabBar） | `public struct {Name}: View` · 軸（variant・intent・size）の props · パッケージがある場合はデザインシステムが最初のパッケージ(DEC-2026-12-11-10) | ドメインモデル、Store |
 | Semantic Component | props/UiState だけを受け取って描く意味のあるビュー — チャート・ステージ・ヘッダー・空状態、モデルの表示プロパティ拡張 | `struct {Domain}{Purpose}View: View` · `{Model}+Style.swift` · `@EnvironmentObject` 0 | Store へのアクセス、`@StateObject` |
 | Feature Block | 画面の断片の状態所有者 — `@StateObject`/`@EnvironmentObject` で Store を保持し、下へ props を伝える | `struct {UseCase}View` · `{UseCase}Sheet` · ドメインツリー `today/mood` | 兄弟ドメインの Feature の参照、ナビゲーショングラフの所有 |
 | Route Surface | `TabView`・`NavigationStack` の入口、`navigationDestination`、タブ選択、ディープリンクの解決 | `MainTabView` · `{Flow}Flow` | Store の**生成・参照**（注入は App Shell）、再利用 UI の export |
@@ -57,8 +57,8 @@ Features/Activity/ActivityView.swift    domain: activity     ← today の兄弟
 
 ## 状態の所有と監視モデル
 
-- 既定は `ObservableObject` + `@Published` + `@MainActor`。Store はクラス、モデルは構造体。
-- `@Observable`（Observation フレームワーク）は**デプロイメントターゲットが iOS 17 / watchOS 10 以上のときだけ**使う。2 つのモデルはプロパティラッパーが異なり（`@StateObject` ↔ `@State`）、更新の単位も異なるため、混用すると初期化のタイミングがずれる — 1 つのプロジェクトは 1 つのモデルだけを使う。（[Apple: Observation](https://developer.apple.com/documentation/observation)、[Squires: not a drop-in replacement](https://www.jessesquires.com/blog/2024/09/09/swift-observable-macro/)）
+- デプロイメントターゲットが iOS 17 / macOS 14 / watchOS 10 以上なら、既定は `@Observable` + `@MainActor` である（[Apple: 移行ガイド](https://developer.apple.com/documentation/swiftui/migrating-from-the-observable-object-protocol-to-the-observable-macro)）。それより低いターゲットをサポートするなら `ObservableObject` + `@Published` + `@MainActor`。Store はクラス、モデルは構造体。プロジェクトがもう一方に決めたなら、その決定をプロジェクトの制約として残し、それがキットの既定より優先する（DEC-2026-12-09-12）。
+- 2 つのモデルを混ぜない。2 つのモデルはプロパティラッパーが異なり（`@StateObject` ↔ `@State`）、更新の単位も異なるため、混用すると初期化のタイミングがずれる — 1 つのプロジェクトは 1 つのモデルだけを使う。（[Apple: Observation](https://developer.apple.com/documentation/observation)、[Squires: not a drop-in replacement](https://www.jessesquires.com/blog/2024/09/09/swift-observable-macro/)）
 - Store は自分のドメインだけを知る。2 つの Store を結びつける組み立ては Feature Block が行う。Store が他の Store を参照すれば、DataState のドメイン交差参照違反である。
 - 永続化は Store/Repository の中で完結させる。`UserDefaults.standard` やファイル I/O がビューや Contract に現れれば違反である。
 

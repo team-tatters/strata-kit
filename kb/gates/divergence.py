@@ -115,7 +115,8 @@ def set_reviewed(vault: Path, planning: str, day: str) -> bool:
         else:
             indent = re.match(r"[ \t]+", body).group(0) if body.strip() else "  "
             body2 = body.rstrip("\n") + f"\n{indent}reviewed: {day}\n"
-        fm2 = fm[:block.start(1)] + body2.rstrip("\n") + fm[block.end(1):].rstrip("\n")
+        # the block keeps its closing newline when another key follows (the regex ran on fm + "\n")
+        fm2 = (fm[:block.start(1)] + body2.rstrip("\n") + "\n" + fm[block.end(1):]).rstrip("\n")
     else:
         fm2 = fm.rstrip("\n") + f"\nimplementation:\n  reviewed: {day}"
     p.write_text(text[:m.start(1)] + fm2.rstrip("\n") + text[m.end(1):], encoding="utf-8")

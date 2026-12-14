@@ -22,7 +22,7 @@ Core 只放置可以通过 import、路径和静态分析来验证的职责边�
 | Primitive UI | Foundation |
 | Semantic Component | Foundation, Contract, Primitive UI |
 | Feature Block | Foundation, Contract, DataState, Primitive UI, Semantic Component |
-| Route Surface | Foundation, Contract, Feature Block, App Shell |
+| Route Surface | Foundation, Contract, DataState（仅限服务端预取）, Feature Block, App Shell |
 | App Shell | Foundation, Contract, DataState, Primitive UI, Semantic Component |
 
 ## Variants
@@ -114,7 +114,7 @@ Section 是**其 use case 状态的所有者**（作为独立保存单元的子 
 **规则：**
 - 放置 Feature Block — 原则上一个 Section。如果有两个以上，则设置 `{RouteName}Page` 组装组件。这个组装组件无论放在哪里（routes 或 features）都是 Route Surface — 在 layer-map 中，把它的映射放在 Feature Block 映射之前。
 - 不作为可复用 UI 导出。
-- 禁止直接调用 transport。也禁止调用 DataState hook — `can_reference` 中没有 DataState。
+- 禁止直接调用 transport。DataState 只用于服务端预取 — 用 key 工厂和 DataState 的查询选项调用 `queryClient.prefetchQuery`，再交给 `HydrationBoundary`。客户端 DataState hook（`use…Query`、`use…Mutation`）和变更调用都禁止，diff 规则 `no-client-datastate-in-route` 会检查新行（DEC-2026-12-09-12）。
 
 各路由器的文件规则不在 Core 中，而在框架 convention 中定义。
 

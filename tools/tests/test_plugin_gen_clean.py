@@ -71,9 +71,14 @@ class InstalledPluginLagTest(unittest.TestCase):
         (self.install / "README.md").write_text(f"<!-- strata-kit adapter | core_revision: {rev} | locale: ko | 2026-11-05 -->\n# x\n")
 
     def test_lagging_install_is_reported(self):
-        old = subprocess.run(["git", "-C", str(KIT), "rev-list", "-n1", "HEAD~3"], capture_output=True, text=True).stdout.strip()[:12]
+        # the parent of the newest commit that touched what the plugin carries: always behind by at least one such
+        # commit, whatever the last few commits happened to change (HEAD~3 was quiet after three docs-only commits)
+        touched = subprocess.run(["git", "-C", str(KIT), "rev-list", "-n1", "HEAD", "--", *doctor.PLUGIN_PATHS],
+                                 capture_output=True, text=True).stdout.strip()
+        old = subprocess.run(["git", "-C", str(KIT), "rev-parse", "--verify", "-q", f"{touched}^"],
+                             capture_output=True, text=True).stdout.strip()[:12] if touched else ""
         if not old:
-            self.skipTest("kit checkout has fewer than four commits")
+            self.skipTest("no commit with a parent touches what the plugin carries")
         self.stamp(old)
         (i,) = doctor.check_plugin_lag(self.registry)
         self.assertTrue(i.machine)

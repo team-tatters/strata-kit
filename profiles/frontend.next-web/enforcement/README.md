@@ -20,11 +20,12 @@ Kotlin templates (`../kotlin/`) — when the rules change, the change takes effe
 | `depcruise-layers.cjs.template` | Loader for layer-rules and layer-map. Rule generation is in `depcruise-layers.core.cjs.template` (a pure function — reproduces first-match-wins, allows references inside the same layer, leaves out the legacy zone, isolates by feature_root (or else the domain_slice prefix), an exception lifts only its one to_layer, transport (`*.service`) may be imported only by DataState (`layer:transport-adapter-only`, changed with layer-map `transport_pattern`), a target in no mapping gives a warn (`layer:unmapped-target`), `variant` or `frontend_variant`) |
 | `check-diff-rules.cjs.template` | Script that applies regex rules to the added lines of `git diff`. The rules are kept apart in JSON |
 | `diff-rules.json.template` | Default frontend rule set (see "What is checked" below) |
+| `layer-map.yaml.template` | Brownfield layer map for the web variant — classify existing paths by role |
 
 ## How to apply
 
 1. Copy the four template files (`depcruise-layers.cjs.template`, `depcruise-layers.core.cjs.template`, `check-diff-rules.cjs.template`, `diff-rules.json.template`) into one directory at the project root (or `scripts/`) and drop the `.template` suffix. If you only use the diff rules, the two files `check-diff-rules.cjs` and `diff-rules.json` are enough — the script reads `diff-rules.json` from its own directory (`--rules` changes that).
-2. Put `layer-map.yaml` in the Tier P location (by default `.strata/layer-map.yaml`; for a detached project, the vault path). This profile has no web layer-map template yet — write one by hand with the web variant layers, using `profiles/frontend.swiftui/enforcement/layer-map.yaml.template` as a guide to the format. If the path differs from the default, point to it with the `STRATA_LAYER_MAP` environment variable.
+2. Put `layer-map.yaml` in the Tier P location (by default `.strata/layer-map.yaml`; for a detached project, the vault path). Start from `layer-map.yaml.template` (web variant) and classify your paths by role. If the path differs from the default, point to it with the `STRATA_LAYER_MAP` environment variable.
 3. `package.json`:
    ```json
    "depcruise:layers": "depcruise --config depcruise-layers.cjs apps shared",
@@ -50,6 +51,7 @@ Declare an intended allowance in `exceptions:` of `layer-map.yaml` together with
 |---|---|---|
 | `no-http-verb-hook` | `useFetch* · useGet* · usePost* · usePut* · usePatch* · useDelete*` | naming-convention `DataState.forbidden_hook_prefixes` |
 | `no-forbidden-component-suffix` | new component declarations in `.tsx` and `.jsx` ending in `Block · Container · Partial` (`function`, `const`, `let`, `var`, `class`, a name carried onto the next line, an `export { X as …Block }` alias) — styled wrappers included. It misses destructuring and the second name in one declaration, and it also catches upper-case constants that are not components (a regex approximation). The edit hook warns on the same list | naming-convention `Feature_Block.forbidden_suffixes`, DEC-2026-11-01-19 |
+| `no-client-datastate-in-route` | a client query or mutation hook (`use…Query(`, `use…Queries(`, `use…Mutation(`) in a route file (`app/**/page.tsx`, `app/**/layout.tsx`, `routes/**`) — route files may use DataState only for server-side prefetch | layer-rules `Route_Surface`, DEC-2026-12-09-12 |
 | `no-inline-query-key` | a `queryKey: [` literal outside key factory files (`*.keys.ts`, `keys.ts`, `queryKeys.ts`) | frontend-query-state.md, DEC-2026-10-31-06 |
 | `no-component-invalidate` | `invalidateQueries(` (in `.ts` and `.tsx`) outside mutation hook files (`use*Mutation`, `useMutation*`) and the `queryClient` / `query-client` files that hold the global MutationCache — inside a mutation hook, keys of other domains and exact detail keys are allowed too | frontend-query-state.md, DEC-2026-10-31-06 |
 | `no-arbitrary-design-value` | raw arbitrary values (`p-[13px]`, `z-[60]`) in spacing (`p`, `m`, `gap`, `space`), font size (`text`), line height (`leading`), radius (`rounded`), shadow (`shadow`) and `z` utilities | frontend-design-contract.md, DEC-2026-10-31-05 |

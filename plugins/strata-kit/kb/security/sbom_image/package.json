@@ -1,0 +1,19 @@
+{
+  "name": "strata-sbom-image",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Make one standard CycloneDX SBOM from the content of one commit, without installing or running anything of it.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "make": "node bin/make.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@cyclonedx/cdxgen": "12.9.0",
+    "@iarna/toml": "2.2.5",
+    "yaml": "2.9.1"
+  }
+}

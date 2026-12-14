@@ -16,10 +16,10 @@ Avant de construire ou de modifier un écran d'application de bureau, d'applicat
 2. **Lire les couches.** Les valeurs et les gestes de `system.md`, puis `data/principles.md`, puis la section de `data/platform.md` pour chaque plateforme où l'écran est livré. Preuve : les plateformes nommées.
 3. **En construisant — nommer avant le code.** Dites quel écran et quels états changent, le travail auquel sert l'écran, et les gestes que prend le changement (tokens et paliers de l'échelle par leur nom, les règles de révélation à l'intention et d'état). Une valeur absente de l'échelle ne se tape pas à la main : prenez le palier le plus proche, ou proposez un nouveau palier à la personne. Preuve : cette liste, dans la tâche ou la réponse.
 4. **Capturer.** Lancez la commande de capture de `checks.yaml` pour les états que touche le changement (tous pour une version). Ce que ce chemin ne voit pas — la fenêtre native, la barre des menus — se regarde dans l'application en marche ou se demande à la personne. Preuve : les chemins des captures.
-5. **Lancer le script.** `python3 <cette skill>/scripts/lint_tokens.py <projet>/.strata/design/checks.yaml`. Ses lignes entrent telles quelles dans le rapport. Preuve : sa dernière ligne et son code de sortie.
+5. **Lancer le script.** `"$STRATA_PYTHON" <cette skill>/scripts/lint_tokens.py <projet>/.strata/design/checks.yaml`. Ses lignes entrent telles quelles dans le rapport. Preuve : sa dernière ligne et son code de sortie.
 6. **Juger.** Chaque capture face à sa référence : la sensation d'abord, puis l'écran et l'état, le principe enfreint, le geste qui corrige, la valeur en dernier. La gravité est blocking, misleading, inconsistent ou polish (`data/protocol.md`). Un conflit entre principes est soumis à la personne comme exception. Preuve : le tableau du rapport.
 7. **Réécrire, avec la personne.** Une valeur, un nouveau palier, une exception ou un état qui mérite une capture n'entre dans `system.md` ou `checks.yaml` qu'après que la personne en a accepté la formulation. Preuve : les lignes ajoutées.
-8. **Suite.** `python3 -m kb skills next design.system` : strata.order quand les constats deviennent du travail, design.brief quand l'écran demande une direction et non une correction, strata.review, ou rien.
+8. **Suite.** `"$STRATA_PYTHON" "$STRATA_KIT/kb" skills next design.system` : strata.order quand les constats deviennent du travail, design.brief quand l'écran demande une direction et non une correction, strata.review, ou rien.
 
 ## Rationalisations
 

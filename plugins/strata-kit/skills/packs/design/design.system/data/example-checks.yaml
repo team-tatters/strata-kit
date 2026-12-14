@@ -1,0 +1,39 @@
+# The shape of a project's design/checks.yaml — what scripts/lint_tokens.py and the capture step read.
+# Paths are relative to the project root. Copy, then replace every value with the product's own.
+version: '0.1'
+
+styles:                       # stylesheets whose declarations are checked
+- app/src/styles.css
+components:                   # folders or files searched for colours typed in code and inline styles
+- app/src/components
+
+themes:                       # the selector whose custom properties define each theme; `base` fills what a theme leaves out
+  dark: ':root'
+  light: ':root[data-theme="light"]'
+base: dark
+
+ramps:                        # the values a property may take; anything else is reported as off the ramp
+  border-radius: [0, 4px, 8px, 12px, 999px, 50%]
+  font-size: [11px, 12px, 13px, 16px, 20px]
+  font-weight: [400, 600]
+  gap: [0, 2px, 4px, 8px, 12px, 16px]
+
+contrast:                     # token pairs that must hold in every theme (WCAG 2.2 AA: text 4.5, large text and UI parts 3)
+- {fg: --text, bg: --bg, min: 4.5}
+- {fg: --muted, bg: --panel, min: 4.5}
+- {fg: --accent, bg: --bg, min: 3}
+- {fg: --ok, bg: --ok-soft, over: --panel, min: 4.5}   # a translucent bg is laid over the token `over:` names first
+
+allow:                        # raw values that are meant, each with its reason
+- {file: app/src/styles.css, selector: .video-canvas, property: background, reason: a remote screen is black before its first frame}
+
+capture:
+  command: ./scripts/capture.sh          # how the states below are captured, from the project root
+  output: captures/                      # where the captures land
+  baseline: captures-baseline/           # the same states from the current release
+  not_captured: [native window, menu bar]   # what this path cannot see, so the reader looks at the running app
+
+states:                       # one line per capture: the screen, its state, and where it shows
+- {id: session-awaiting-approval-dark, screen: Session panel, agent: awaiting approval, data: usual, theme: dark, window: default}
+- {id: session-error-light-narrow, screen: Session panel, agent: error, data: usual, theme: light, window: smallest}
+- {id: dashboard-empty-dark, screen: Dashboard, agent: idle, data: empty, theme: dark, window: default}

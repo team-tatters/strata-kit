@@ -27,7 +27,7 @@ skill:
   allowed_tools:
   - read
   - write(design brief, only with the person's words or text they approved)
-  - 'bash(python3 -m kb search, python3 -m kb skills next)'
+  - 'bash("$STRATA_PYTHON" "$STRATA_KIT/kb" search, "$STRATA_PYTHON" "$STRATA_KIT/kb" skills next)'
   validation:
   - the brief has its seven sections and a category; an unknown answer is written as unknown, not invented
   - the purpose says what is being designed (the category) before the one sentence it must convey
@@ -55,7 +55,7 @@ The person is about to design something, in any medium; a specification or a rel
 2. **References.** For each reference, ask what the person noticed first, what in it produces that, and whether it belongs in this work. Write their answer next to the link. When the project or brand has a taste note and an expression note (design.taste), name the taste lines (#tag) and techniques this work leans on. A reaction or rejection the person approves as written goes to the taste note as a signal from this brief, through design.taste. Evidence: the References section.
 3. **Make or commission.** The person designs, or the agent drafts within the brief. Options the agent offers are labelled as the agent's; the person chooses. Read the adapter for the brief's category in `data/adapters.md`: slides, reports and infographics take the document adapter (argument, action titles, chart and structure choice); web and app take an external design skill when the person chooses one, otherwise the short fallback there — never both. When the deliverable is a web page or an app screen and the person wants it, use a design skill they already have installed — for example Taste Skill (Leonxlnx/taste-skill, `design-taste-frontend`) or Impeccable (pbakaus/impeccable); ask which, never install one yourself. Hand it the brief's purpose, audience and constraints, and the project's or brand's primitives and techniques when they exist (Taste Skill: `--keep palette,type`; Impeccable: its `DESIGN.md`). What that skill picks is an option on the agent's side, not the person's taste; the brief's acceptance criteria and the person's verdict still decide (DEC-2026-11-01-12). Evidence: the drafts, the skill used if any, and the person's choice.
 4. **Judge.** Offer the common checks in `data/adapters.md` as candidate acceptance criteria, as the agent's suggestions; only those the person picks join the criteria. The person judges each acceptance criterion; write their verdict. A criterion that fails sends the work back to the step that caused it — purpose, content order, hierarchy, layout, values or focus — not only to the spot that shows it. Point at the result in the Deliverable section with `design_ref` (`kind`, `ref`, `version`). When the result goes into a product, that `design_ref` is where the product's own process takes over. Evidence: the verdicts and the reference.
-5. **Next.** `python3 -m kb skills next design.brief`: design.taste when the work produced reactions or rejections to record, strata.order when the deliverable goes into a product, strata.review, or nothing.
+5. **Next.** `"$STRATA_PYTHON" "$STRATA_KIT/kb" skills next design.brief`: design.taste when the work produced reactions or rejections to record, strata.order when the deliverable goes into a product, strata.review, or nothing.
 
 ## Rationalizations
 

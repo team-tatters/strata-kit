@@ -9,7 +9,7 @@
 set -euo pipefail
 
 case "${1:-}" in
-  ""|-*) echo "사용법: python3 \"\$STRATA_KIT/kb\" handoff <slug> [topic] — slug 는 kebab-case, '-' 로 시작할 수 없다" >&2; [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ] && exit 0; exit 2 ;;
+  ""|-*) echo "사용법: \"\$STRATA_KIT/.venv/bin/python\" \"\$STRATA_KIT/kb\" handoff <slug> [topic] — slug 는 kebab-case, '-' 로 시작할 수 없다" >&2; [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ] && exit 0; exit 2 ;;
 esac
 SLUG="$1"
 TOPIC="${2:-}"
@@ -23,9 +23,13 @@ PROJECT_NAME=$(basename "$PROJECT_ROOT")
 HANDOFF_DIR="$STRATA_VAULT/projects/$PROJECT_NAME/sessions"
 DATE=$(date +%Y-%m-%d)
 TIMESTAMP=$(date +%Y-%m-%dT%H:%M:%S)
-# 이 기계 별칭: STRATA_ENV, 없으면 ~/.strata/config.yaml machine.alias (MB-strata-kit-2026-049)
-MACHINE=$("${STRATA_PYTHON:-python3}" -c 'import sys; sys.path.insert(0, sys.argv[1]); from kb.machine import current_alias; print(current_alias()[0] or "unknown")' "$(cd "$(dirname "$0")/../.." && pwd)" 2>/dev/null || echo "${STRATA_ENV:-unknown}")
 KIT=$(cd "$(dirname "$0")/../.." && pwd)
+# Python: STRATA_PYTHON, 없으면 kit 의 .venv/bin/python(uv sync·install.sh), 그다음 python3 — 플러그인 훅과 같은 순서
+# (DEC-2026-12-08-03). 새 기계의 python3 에는 PyYAML 이 없어 kit 명령이 멈춘다.
+PY="${STRATA_PYTHON:-}"
+[ -n "$PY" ] || { [ -x "$KIT/.venv/bin/python" ] && PY="$KIT/.venv/bin/python" || PY=python3; }
+# 이 기계 별칭: STRATA_ENV, 없으면 ~/.strata/config.yaml machine.alias (MB-strata-kit-2026-049)
+MACHINE=$("$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); from kb.machine import current_alias; print(current_alias()[0] or "unknown")' "$KIT" 2>/dev/null || echo "${STRATA_ENV:-unknown}")
 
 mkdir -p "$HANDOFF_DIR"
 HANDOFF_FILE="$HANDOFF_DIR/session-${DATE}-${SLUG}.md"
@@ -33,7 +37,6 @@ HANDOFF_FILE="$HANDOFF_DIR/session-${DATE}-${SLUG}.md"
 # 세션 종료 게이트 (DEC-2026-08-21-01): embedded repo .strata/decisions* 에 미커밋 레코드가 있으면 경고.
 # vault 동기화는 프로젝트 repo 를 커밋하지 않으므로, 여기서 드러내지 않으면 다른 머신은 정본을 못 읽는다.
 # (배경: 2026-08-21 한 프로젝트의 DEC 2건이 빅뱅 커밋에서 누락) — 차단 아님.
-PY="${STRATA_PYTHON:-python3}"
 "$PY" "$KIT/kb" decision check-uncommitted --project-dir "$PROJECT_ROOT" || true
 
 # 커버리지 게이트 (agent-operations §5.7, DEC-2026-09-08-01): 이 세션의 변경 파일 → 소유 명세·노드.
@@ -60,6 +63,9 @@ if r.get("grade_rc"):
     for l in r.get("grades") or []:
         print("  " + l.strip())
 ' "$GATE_JSON" 2>/dev/null || true)
+else
+  # 게이트가 변경을 보지 못했으면(폴더 없음·git 아님 — 판정 불가) 그 말을 핸드오프에 남긴다. 깨끗함으로 넘기지 않는다 (오더 2026.12.13-02)
+  case "$GATE_OUT" in *"판정 불가"*) echo "$GATE_OUT"; GATE_LINE="${GATE_OUT#커버리지 게이트 — }" ;; esac
 fi
 rm -f "$GATE_JSON"
 GATE_LINE_MD=""
@@ -75,7 +81,7 @@ fi
 DV_PENDING=$("$PY" "$KIT/kb" divergence count --project "$PROJECT_NAME" 2>/dev/null || echo 0)
 if [ "${DV_PENDING:-0}" != "0" ]; then
   GATE_LINE_MD="${GATE_LINE_MD:+$GATE_LINE_MD
-}> 어긋남 판정 대기: ${DV_PENDING}건 — python3 -m kb divergence list --project ${PROJECT_NAME}"
+}> 어긋남 판정 대기: ${DV_PENDING}건 — \"\$STRATA_KIT/.venv/bin/python\" \"\$STRATA_KIT/kb\" divergence list --project ${PROJECT_NAME}"
 fi
 
 if [ -e "$HANDOFF_FILE" ]; then
@@ -112,6 +118,7 @@ created: ${DATE}
 topic: "${TOPIC}"
 nodes: ${GATE_NODES}   # 커버리지 리졸버가 변경 파일에서 유도 — 검토 후 확정. 코드 변경 없는 세션은 직접 고른다 (toc.yaml)
 orders: []        # 이 세션이 실행한 order [[wikilink]] — 스파인 엣지 (DEC-2026-08-19-03)
+# orders_note: ""             # orders 가 비면 필수 — 오더 없이 한 까닭(작은 일·배포·QA 회차·묻고 묶지 않기로 함 등, DEC-2026-12-12-05)
 kb_updates: []    # 이 세션이 갱신한 KB 문서 [[wikilink]]
 next_session: null   # 다음 세션 파일명 또는 "none" (사유는 본문 next_session 블록) — null 로 닫지 않는다
 # doc_change: none            # 코드는 바꿨으나 최종형상(명세)을 갱신하지 않을 때만 선언 — 빈 값 금지
@@ -139,7 +146,7 @@ while IFS= read -r SEC; do
       decisions_made)
         printf '  # decision writer CLI 로 기록한 DEC id 만 나열 — 상세는 레코드가 정본\n  # - "DEC-YYYY-MM-DD-NN"\n' ;;
       judgement)
-        printf '  # 회고 재료 — 사용자에게 물은 것과 답, 뒤집힌 판단과 그 이유 (몇 줄)\n  # - asked: ""\n  #   answered: ""\n  # - reversed: ""\n  #   why: ""\n' ;;
+        printf '  # 회고 재료 — 사용자에게 물은 것과 답, 뒤집힌 판단과 그 이유 (몇 줄)\n  # - asked: ""\n  #   answered: ""\n  # - reversed: ""\n  #   why: ""\n\n# 지시 없이 스스로 정한 것과 지시와 다르게 한 것 — 항목마다 무엇을, 지시는 무엇이었는지, 왜 그렇게 판단했는지. 없으면 deviations: "없음" (헌법 1.3.0, DEC-2026-12-13-03)\ndeviations: []\n# - what: ""\n#   instruction: ""\n#   why: ""\n' ;;
       findings)
         printf '  # 재시작 신호(토큰 경고선·같은 가설 두 번 실패)로 끝난 세션은 채운다 — 다음 세션은 버린 가설을 다시 잡지 않는다 (DEC-2026-10-31-11)\n  # confirmed: []    # 확인된 사실 — 무엇으로 확인했는지와 함께\n  # assumed: []      # 확인하지 못한 추정\n  # discarded: []    # 버린 가설 — 버린 이유와 함께\n' ;;
       warnings)
@@ -157,6 +164,14 @@ next: null        # 다음 세션 파일명 또는 "none" — null 로 닫지 �
 reason: ""
 ```
 EOF
+
+# 기계가 남긴 기록 (DEC-2026-12-12-02): 훅이 .strata/local/ 에 쓴 것(시험·검사·빌드의 결과, 헤더 전달, 계획 줄)의 요약을
+# 여기에 옮긴다. 로컬 파일은 체크아웃과 함께 사라지고 이 블록은 vault 에 남는다. 손으로 고치지 않는다 —
+# tests_passed: true 는 이 블록의 통과한 시험으로 받쳐진다(kb ledger validate).
+RECORDS=$("$PY" "$KIT/kb" records summary --project-dir "$PROJECT_ROOT" --since "$DATE" --yaml 2>/dev/null || true)
+if [ -n "$RECORDS" ]; then
+  printf '\n## 기계가 남긴 기록\n```yaml\n%s\n```\n' "$RECORDS"
+fi
 } > "$HANDOFF_FILE"
 
 echo "📝 핸드오프 생성: $HANDOFF_FILE"

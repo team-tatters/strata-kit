@@ -1,0 +1,322 @@
+---
+// The home page, one per language (src/pages/{,ko,ja,zh,es,fr}/index.astro). Every word on it comes from
+// src/i18n/home/<locale>.json; COPY.md says where each string appears. Addresses come from src/site.config.mjs.
+import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import '../../styles/home.css';
+import { LOCALES, localeOf } from '../../i18n/home/locales.mjs';
+import { INSTALL_COMMAND, QUILT, REPO, SITE, TATTERS } from '../../site.config.mjs';
+import Strata from './Strata.astro';
+import LanguageMenu from './LanguageMenu.astro';
+import symbolSource from '../../assets/strata-kit-symbol.svg?raw';
+
+interface Props { locale: string }
+const loc = localeOf(Astro.props.locale);
+const t = loc.copy;
+const docs = (page = '') => `${loc.docs}${page}`;
+
+// Profile ids are not translated; their status is from public/README.md ("Profiles").
+const profiles = [
+  { id: 'core.generic', active: true },
+  { id: 'frontend.next-web', note: 'Next.js / React', active: true },
+  { id: 'backend.kotlin-spring-cqrs', active: true },
+  { id: 'backend.go-service', active: false },
+  { id: 'backend.typescript-nest', active: false },
+  { id: 'cli.go', active: true },
+  { id: 'frontend.swiftui', active: true },
+  { id: 'service.rust', active: false },
+];
+const courses = ['tour/common/01-install/', 'tour/web/01-profile/', 'tour/api/01-profile/'];
+const parts = [
+  { key: 'cards', href: docs('concepts/cards-and-constitution/') },
+  { key: 'skills', href: docs('concepts/skills-and-flow/') },
+  { key: 'roles', href: docs('concepts/overview/') },
+];
+// The symbol is drawn twice (masthead, footer) as decoration; drop its title and ids so they are not repeated.
+const symbol = symbolSource.replace(/<title[\s\S]*?<\/desc>/, '').replace(/ role="img" aria-labelledby="[^"]*"/, '');
+const canonical = new URL(loc.path, SITE).href;
+// A "|" in hero.title marks where a line may break (used in ja and zh, where words are not separated by spaces);
+// each phrase is kept on one line.
+const titlePhrases = t.hero.title.split('|');
+---
+<!doctype html>
+<html lang={loc.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{t.meta.title}</title>
+    <meta name="description" content={t.meta.description} />
+    <link rel="canonical" href={canonical} />
+    {LOCALES.map((l) => <link rel="alternate" hreflang={l.lang} href={new URL(l.path, SITE).href} />)}
+    <link rel="alternate" hreflang="x-default" href={new URL('/', SITE).href} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={t.meta.title} />
+    <meta property="og:description" content={t.meta.description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={loc.lang.replace('-', '_')} />
+    <meta name="theme-color" content="#e9ede8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111b19" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body class="home">
+    <a class="skip" href="#main">{t.nav.skip}</a>
+    <header class="masthead">
+      <div class="wrap masthead__row">
+        <a class="brand" href={loc.path} aria-label={t.nav.home}>
+          <span class="brand__mark" set:html={symbol} aria-hidden="true" />
+          <span class="brand__name">strata-kit</span>
+        </a>
+        <nav class="masthead__nav" aria-label="strata-kit">
+          <a href={docs()}>{t.nav.docs}</a>
+          <a class="hide-narrow" href={docs('tour/')}>{t.nav.tour}</a>
+          <a href={REPO}>{t.nav.github}</a>
+          <LanguageMenu current={loc} label={t.nav.language} />
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero__text">
+          <h1 id="hero-title">{titlePhrases.length > 1 ? titlePhrases.map((phrase) => <span class="phrase">{phrase}</span>) : t.hero.title}</h1>
+          <p class="hero__lede">{t.hero.lede}</p>
+          <p class="hero__runs">{t.hero.runsOn}</p>
+          <div class="hero__actions">
+            <a class="button button--solid" href={docs()}>{t.hero.primary}</a>
+            <a class="button button--line" href={REPO}>{t.hero.secondary}</a>
+          </div>
+        </div>
+        <Strata t={t.strata} />
+      </section>
+
+      <section class="install" aria-labelledby="install-title">
+        <div class="wrap install__grid">
+          <div class="install__text">
+            <h2 id="install-title">{t.install.heading}</h2>
+            <p>{t.install.body}</p>
+          </div>
+          <div class="install__run">
+            <div class="command" data-copy-root>
+              <pre class="command__line" tabindex="0"><code><span class="command__prompt" aria-hidden="true">$ </span><span data-copy-source>{INSTALL_COMMAND}</span></code></pre>
+              <button class="command__copy" type="button" aria-label={t.install.copyLabel}
+                data-copied={t.install.copied} data-failed={t.install.copyFailed}>
+                <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="6.5" y="6.5" width="10" height="10" rx="2" /><path d="M13.5 6.5V4.5a1.5 1.5 0 0 0-1.5-1.5H4.5A1.5 1.5 0 0 0 3 4.5V12a1.5 1.5 0 0 0 1.5 1.5h2" /></svg>
+                <span>{t.install.copy}</span>
+              </button>
+            </div>
+            <p class="command__status" role="status" aria-live="polite" data-copy-status></p>
+            <p class="install__needs">{t.install.needs} <a href={docs('getting-started/01-install/')}>{t.install.other}</a></p>
+            <h3 class="install__channels-head">{t.install.channelsHeading}</h3>
+            <dl class="install__channels">
+              {t.install.channels.map((c) => (
+                <div><dt>{c.app}</dt><dd>{c.how}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="does wrap" aria-labelledby="does-title">
+        <h2 id="does-title">{t.does.heading}</h2>
+        <ul class="does__list">
+          {t.does.items.map((item) => (
+            <li class="does__item">
+              <h3>{item.title}</h3>
+              <div>
+                <p>{item.body}</p>
+                {item.limit && <p class="fine does__limit">{item.limit}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="parts fit wrap" aria-labelledby="fit-title">
+        <div class="section-head">
+          <h2 id="fit-title">{t.fit.heading}</h2>
+          <p>{t.fit.lede}</p>
+        </div>
+        <dl class="parts__list">
+          {t.fit.items.map((item) => (
+            <div class="parts__item">
+              <dt>{item.title}</dt>
+              <dd><p>{item.body}</p></dd>
+            </div>
+          ))}
+        </dl>
+        <p class="fit__foot"><a class="text-link" href={docs('concepts/customization/')}>{t.fit.link}</a> <span class="fine">{t.fit.limit}</span></p>
+      </section>
+
+      <section class="parts wrap" aria-labelledby="parts-title">
+        <div class="section-head">
+          <h2 id="parts-title">{t.parts.heading}</h2>
+          <p>{t.parts.lede}</p>
+        </div>
+        <dl class="parts__list">
+          {parts.map(({ key, href }) => (
+            <div class="parts__item">
+              <dt>{t.parts[key].title}</dt>
+              <dd>
+                <p>{t.parts[key].body}</p>
+                <a class="text-link" href={href}>{t.parts[key].link}</a>
+              </dd>
+            </div>
+          ))}
+          <div class="parts__item parts__item--profiles">
+            <dt>{t.parts.profiles.title}</dt>
+            <dd>
+              <div class="profiles__intro">
+                <p>{t.parts.profiles.body}</p>
+                <p class="fine">{t.parts.profiles.meaning}</p>
+                <a class="text-link" href={docs('reference/profiles/')}>{t.parts.profiles.link}</a>
+              </div>
+              <ul class="profiles" aria-label={t.parts.profiles.title}>
+                {profiles.map((p) => (
+                  <li class:list={['profile', p.active ? 'profile--active' : 'profile--draft']}>
+                    <code>{p.id}</code>
+                    {p.note && <span class="profile__note">{p.note}</span>}
+                    <span class="profile__status">{p.active ? t.parts.profiles.active : t.parts.profiles.draft}</span>
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="compare wrap" aria-labelledby="compare-title">
+        <div class="section-head">
+          <h2 id="compare-title">{t.compare.heading}</h2>
+          <p>{t.compare.lede}</p>
+        </div>
+        <div class="compare__scroll">
+          <table class="compare__table">
+            <thead>
+              <tr>{t.compare.cols.map((c, i) => <th scope="col" class:list={[i === t.compare.cols.length - 1 && 'compare__kit']}>{c}</th>)}</tr>
+            </thead>
+            <tbody>
+              {t.compare.rows.map((r) => (
+                <tr>
+                  <th scope="row">{r.label}</th>
+                  {r.cells.map((cell, i) => (
+                    <td data-label={t.compare.cols[i + 1]} class:list={[i === r.cells.length - 1 && 'compare__kit']}>{cell}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="fine compare__note">{t.compare.note}</p>
+      </section>
+
+      <section class="effect wrap" aria-labelledby="effect-title">
+        <div class="section-head">
+          <h2 id="effect-title">{t.effect.heading}</h2>
+          <p>{t.effect.lede}</p>
+        </div>
+        <ul class="effect__figures">
+          {t.effect.figures.map((f) => (
+            <li>
+              <span class="effect__value">{f.value}</span>
+              <span class="effect__label">{f.label}</span>
+              <span class="fine">{f.note}</span>
+            </li>
+          ))}
+        </ul>
+        <h3 class="effect__method-head">{t.effect.methodHeading}</h3>
+        <ol class="effect__method">
+          {t.effect.method.map((m) => <li>{m}</li>)}
+        </ol>
+        <p class="fine">{t.effect.note} <a class="text-link" href={docs('concepts/grades-and-checks/')}>{t.effect.link}</a></p>
+      </section>
+
+      <section class="tour" aria-labelledby="tour-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="tour-title">{t.tour.heading}</h2>
+            <p>{t.tour.lede}</p>
+          </div>
+          <table class="courses">
+            <thead>
+              <tr>
+                <th scope="col">{t.tour.colCourse}</th>
+                <th scope="col">{t.tour.colProject}</th>
+                <th scope="col">{t.tour.colLearn}</th>
+                <th scope="col">{t.tour.colNeeds}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {t.tour.courses.map((c, i) => (
+                <tr>
+                  <th scope="row"><a href={docs(courses[i])}>{c.name}</a></th>
+                  <td data-label={t.tour.colProject}>{c.project}</td>
+                  <td data-label={t.tour.colLearn}>{c.learn}</td>
+                  <td data-label={t.tour.colNeeds}>{c.needs}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div class="tour__foot">
+            <a class="button button--solid" href={docs(courses[0])}>{t.tour.start}</a>
+            <p>{t.tour.note}</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="limits wrap" aria-labelledby="limits-title">
+        <h2 id="limits-title">{t.limits.heading}</h2>
+        <ul>
+          {t.limits.items.map((item) => <li>{item}</li>)}
+        </ul>
+      </section>
+    </main>
+
+    <footer class="colophon">
+      <div class="wrap colophon__row">
+        <div class="colophon__brand">
+          <span class="brand__mark" set:html={symbol} aria-hidden="true" />
+          <div>
+            <p class="colophon__name">strata-kit</p>
+            <p>{t.footer.license}</p>
+            <p>{t.footer.docsNote}</p>
+          </div>
+        </div>
+        <ul class="colophon__links">
+          <li><a href={docs()}>{t.nav.docs}</a></li>
+          <li><a href={REPO}>{t.nav.github}</a></li>
+          <li><a href={QUILT}>{t.footer.quilt}</a></li>
+        </ul>
+        <p class="colophon__by"><a href={TATTERS}>{t.footer.by}</a></p>
+      </div>
+    </footer>
+
+    <script>
+      // Copy the install command. Without the clipboard API the line is selected so it can be copied by hand.
+      for (const root of document.querySelectorAll<HTMLElement>('[data-copy-root]')) {
+        const button = root.querySelector<HTMLButtonElement>('button');
+        const source = root.querySelector<HTMLElement>('[data-copy-source]');
+        const status = root.parentElement?.querySelector<HTMLElement>('[data-copy-status]');
+        if (!button || !source) continue;
+        let timer: number | undefined;
+        button.addEventListener('click', async () => {
+          const say = (text: string) => {
+            if (status) status.textContent = text;
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => { if (status) status.textContent = ''; button.removeAttribute('data-state'); }, 2400);
+          };
+          try {
+            await navigator.clipboard.writeText(source.textContent ?? '');
+            button.setAttribute('data-state', 'copied');
+            say(button.dataset.copied ?? '');
+          } catch {
+            const range = document.createRange();
+            range.selectNodeContents(source);
+            const selection = window.getSelection();
+            selection?.removeAllRanges();
+            selection?.addRange(range);
+            say(button.dataset.failed ?? '');
+          }
+        });
+      }
+    </script>
+  </body>
+</html>

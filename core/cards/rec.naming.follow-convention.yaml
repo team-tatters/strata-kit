@@ -16,12 +16,12 @@ card:
     es: Los nombres siguen la convención del perfil; el hook avisa en cada escritura y la revisión rechaza desviaciones sin explicación.
     fr: Les noms suivent la convention du profil ; le hook avertit à chaque écriture et la revue rejette les écarts non justifiés.
   short_claim:   # 진입 뷰(생성본 Must 절)에 싣는 한 줄 요약 — MB-strata-kit-2026-016
-    en: Follow the profile's naming convention; explain any deviation.
-    ko: 이름은 프로필 네이밍 컨벤션을 따른다. 일탈은 이유를 적는다.
-    ja: 名前はプロファイルの命名規約に従う。逸脱には理由を書く。
-    zh: 命名遵循配置文件的命名规范；任何偏离都要写明理由。
-    es: Sigue la convención de nombres del perfil; explica cualquier desviación.
-    fr: Suivre la convention de nommage du profil ; expliquer tout écart.
+    en: Name files and symbols by the convention written in this guidance; where it is silent, name them the way the neighbouring code does. Say why when you deviate.
+    ko: 파일과 심볼 이름은 이 지침에 적힌 컨벤션을 따르고, 컨벤션이 말하지 않는 곳은 이웃 코드의 이름 방식을 따른다. 벗어나면 이유를 적는다.
+    ja: ファイルとシンボルの名前はこのガイダンスに書かれた規約に従い、規約が触れていない所は隣のコードの付け方に合わせる。外れるときは理由を書く。
+    zh: 文件和符号的命名遵循本指引中写明的规范；规范未涉及之处，按相邻代码的命名方式。偏离时写明理由。
+    es: Nombra archivos y símbolos según la convención escrita en esta guía; donde no diga nada, como lo hace el código vecino. Explica el motivo si te desvías.
+    fr: Nommer fichiers et symboles selon la convention écrite dans ce guide ; là où elle est muette, comme le fait le code voisin. Dire pourquoi en cas d'écart.
   applies_when:
   - en: The profile ships a naming-convention file
     ko: 프로필에 naming-convention 파일이 있다

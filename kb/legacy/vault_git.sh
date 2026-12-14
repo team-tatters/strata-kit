@@ -61,9 +61,12 @@ case "$CMD" in
     if [ "$#" -gt 0 ]; then CAND=$(git -C "$VAULT" diff --cached --name-only -- "$@" 2>/dev/null); else CAND=$(git -C "$VAULT" diff --cached --name-only 2>/dev/null); fi
     REFUSED=""
     KIT_DIR=$(cd "$(dirname "$0")/../.." && pwd)
+    # STRATA_PYTHON, 없으면 kit 의 .venv/bin/python, 그다음 python3 — 플러그인 훅과 같은 순서 (DEC-2026-12-08-03)
+    PY="${STRATA_PYTHON:-}"
+    [ -n "$PY" ] || { [ -x "$KIT_DIR/.venv/bin/python" ] && PY="$KIT_DIR/.venv/bin/python" || PY=python3; }
     for f in $(printf '%s\n' "$CAND" | grep -E '^projects/[^/]+/sessions/[^/]+\.md$' || true); do
       [ -f "$VAULT/$f" ] || continue
-      if ! "${STRATA_PYTHON:-python3}" "$KIT_DIR/kb" machine check-session "$VAULT/$f"; then
+      if ! "$PY" "$KIT_DIR/kb" machine check-session "$VAULT/$f"; then
         if [ "${STRATA_MACHINE_CHECK:-}" = "warn" ]; then
           warn "세션 기록의 machine 이 이 기계와 다름(STRATA_MACHINE_CHECK=warn — 그대로 올림): $f"
         else

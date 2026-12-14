@@ -3,6 +3,7 @@ and a PreToolUse call checks the content about to be written and blocks it (exit
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -37,7 +38,7 @@ class DetachedHooksTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def hook(self, cmd: str, payload: dict) -> subprocess.CompletedProcess:
-        return subprocess.run(["python3", str(KB), cmd], input=json.dumps(payload), cwd=self.repo,
+        return subprocess.run([sys.executable, str(KB), cmd], input=json.dumps(payload), cwd=self.repo,
                               capture_output=True, text=True)
 
     def test_post_write_finds_the_vault_layer_map(self):
@@ -112,7 +113,7 @@ class ZonesExceptionsTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def hook(self, cmd, payload):
-        return subprocess.run(["python3", str(KB), cmd], input=json.dumps(payload), cwd=self.repo, env=self.env,
+        return subprocess.run([sys.executable, str(KB), cmd], input=json.dumps(payload), cwd=self.repo, env=self.env,
                               capture_output=True, text=True)
 
     def write(self, rel, content, event="PreToolUse", cmd="check-layer"):
@@ -247,7 +248,7 @@ class ResolvedImportsTest(unittest.TestCase):
 
     def pre(self, path, content=None, edit=None):
         ti = {"file_path": str(path), **({"content": content} if content is not None else edit)}
-        return subprocess.run(["python3", str(KB), "check-layer"], cwd=self.repo, env=self.env, capture_output=True, text=True,
+        return subprocess.run([sys.executable, str(KB), "check-layer"], cwd=self.repo, env=self.env, capture_output=True, text=True,
                               input=json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Write" if content is not None else "Edit", "tool_input": ti}))
 
     def test_every_import_shape_resolves_to_its_layer(self):
@@ -316,7 +317,7 @@ class RepoArchunitLayerMapTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def hook(self, cmd, payload):
-        return subprocess.run(["python3", str(KB), cmd], input=json.dumps(payload), cwd=self.repo, env=self.env,
+        return subprocess.run([sys.executable, str(KB), cmd], input=json.dumps(payload), cwd=self.repo, env=self.env,
                               capture_output=True, text=True)
 
     def test_repo_map_wins_over_the_vault_copy_and_names_map_to_kit_layers(self):
@@ -360,3 +361,54 @@ class RepoArchunitLayerMapTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JvmPackageImportsTest(unittest.TestCase):
+    """Kotlin/Java imports are packages, not './' paths: the edit hook used to pass a Route file importing an L2 class.
+    Brownfield (a layer map): the import resolves to its source file and the mappings place it. Greenfield (no map):
+    the package declaration and the import's package are matched against each layer's kotlin package_identifier.
+    ArchUnit in CI stays the authoritative check."""
+
+    CTRL = "package com.ex.order.controller\nimport com.ex.order.{imp}\nimport org.springframework.web.bind.annotation.RestController\nclass OrderController\n"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp.name).resolve() / "svc"
+        base = self.repo / "src/main/kotlin/com/ex/order"
+        for d, name in (("data", "OrderRepository"), ("composite", "OrderCompositeService"), ("controller", "OrderController")):
+            (base / d).mkdir(parents=True)
+            (base / d / f"{name}.kt").write_text(f"package com.ex.order.{d}\nclass {name}\n")
+        (self.repo / "CLAUDE.md").write_text("# svc\n")
+        self.ctrl = base / "controller" / "OrderController.kt"
+        self.env = {k: v for k, v in os.environ.items() if k != "STRATA_PROJECT_TYPE"}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def pre(self, imp):
+        payload = {"hook_event_name": "PreToolUse", "tool_name": "Write",
+                   "tool_input": {"file_path": str(self.ctrl), "content": self.CTRL.format(imp=imp)}}
+        return subprocess.run([sys.executable, str(KB), "check-layer"], input=json.dumps(payload), cwd=self.repo, env=self.env,
+                              capture_output=True, text=True)
+
+    def test_brownfield_map_places_the_imported_class(self):
+        (self.repo / ".strata").mkdir()
+        (self.repo / ".strata/layer-map.yaml").write_text(
+            "project_type: backend\nmappings:\n"
+            "  - { path: 'src/main/kotlin/com/ex/order/data/', layer: L2_DataLayer }\n"
+            "  - { path: 'src/main/kotlin/com/ex/order/composite/', layer: L3_Composite }\n"
+            "  - { path: 'src/main/kotlin/com/ex/order/controller/', layer: Route_Controller }\n")
+        bad = self.pre("data.OrderRepository")
+        self.assertEqual(bad.returncode, 2, bad.stderr)
+        self.assertIn("Route_Controller에서 L2_DataLayer 참조 불가", bad.stderr)
+        self.assertIn("com/ex/order/data/OrderRepository.kt", bad.stderr)
+        ok = self.pre("composite.OrderCompositeService")
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.assertEqual(self.pre("data.*").returncode, 2)
+
+    def test_greenfield_package_identifier(self):
+        bad = self.pre("data.OrderRepository")
+        self.assertEqual(bad.returncode, 2, bad.stderr)
+        self.assertIn("Route_Controller에서 L2_DataLayer 참조 불가", bad.stderr)
+        ok = self.pre("composite.OrderCompositeService")
+        self.assertEqual(ok.returncode, 0, ok.stderr)

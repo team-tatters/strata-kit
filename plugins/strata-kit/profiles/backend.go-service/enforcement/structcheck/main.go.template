@@ -1,0 +1,595 @@
+// Command structcheck checks a Go module laid out in role files (one package per domain under internal/, with
+// store.go, command.go, query.go, usecase.go and http.go) against the convention of the strata-kit profile
+// backend.go-service, choice structcheck-rolefiles. Installed by strata-kit tools/install_checks.py; the test beside
+// it makes `go test ./...` fail while a violation is left. When it fails, change the design, not the check.
+//
+// Usage (from the bundle-b folder; standard library only):
+//
+//	go run ./structcheck <tree> [--base <tree>] [--json]
+//
+// It reads non-test .go files with go/parser only: it does not build, type-check or modify the tree. Only
+// internal/ and cmd/ are read; testkit/ is test support and not checked.
+//
+// Rules:
+//
+//	import          the leaf packages (LEAF_PACKAGES at install) import no package of the module; in any
+//	                other internal package only usecase.go and http.go may import another package of the module
+//	                (the leaf packages are allowed everywhere); nothing under internal/ imports cmd/ or testkit/.
+//	store_access    usecase.go and http.go never touch a Store: no x.Store
+//	                selector, no Store / pkg.Store type, no NewStore call. In cmd/, a variable holding a store
+//	                (assigned from NewStore or &Store{}) goes only into Command or Query values: passing it into
+//	                any other composite literal or into a Routes call is a violation.
+//	role_placement  Exported declarations sit in their role file (base README table): Store, NewStore and exported
+//	                Store methods in store.go; Command and its exported methods in command.go; Query and its
+//	                exported methods in query.go; an exported struct holding another domain's Query or Command (a
+//	                cross-domain flow) in usecase.go; an exported HTTP handler (a func taking *http.ServeMux, or
+//	                http.ResponseWriter and *http.Request) in http.go.
+//
+// With --json the result is {"violations":[{"rule","file","detail"}],"new_vs_base":n} on stdout. new_vs_base
+// counts the violations whose (rule, file, detail) does not occur in the --base tree; without --base it is the
+// number of violations. Details carry no line numbers, so moving code does not make an old violation look new.
+//
+// Exit status 0 when there are no violations, 1 when there is at least one (new or not), 2 on a usage error or
+// an unreadable / unparsable tree.
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// Violation is one broken rule in one file. File is relative to the tree root, with forward slashes.
+type Violation struct {
+	Rule   string `json:"rule"`
+	File   string `json:"file"`
+	Detail string `json:"detail"`
+}
+
+type report struct {
+	Violations []Violation `json:"violations"`
+	NewVsBase  int         `json:"new_vs_base"`
+}
+
+func main() {
+	tree, base, asJSON, err := parseArgs(os.Args[1:])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, "usage: structcheck <tree> [--base <tree>] [--json]")
+		os.Exit(2)
+	}
+	vs, err := check(tree)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "structcheck:", err)
+		os.Exit(2)
+	}
+	newCount := len(vs)
+	if base != "" {
+		bvs, err := check(base)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "structcheck: base:", err)
+			os.Exit(2)
+		}
+		seen := map[Violation]bool{}
+		for _, v := range bvs {
+			seen[v] = true
+		}
+		newCount = 0
+		for _, v := range vs {
+			if !seen[v] {
+				newCount++
+			}
+		}
+	}
+
+	if asJSON {
+		out := report{Violations: vs, NewVsBase: newCount}
+		if out.Violations == nil {
+			out.Violations = []Violation{}
+		}
+		enc := json.NewEncoder(os.Stdout)
+		if err := enc.Encode(out); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+	} else {
+		for _, v := range vs {
+			fmt.Printf("%s %s: %s\n", v.Rule, v.File, v.Detail)
+		}
+		if base != "" {
+			fmt.Printf("structcheck: %d violation(s), %d new vs base\n", len(vs), newCount)
+		} else if len(vs) > 0 {
+			fmt.Printf("structcheck: %d violation(s)\n", len(vs))
+		} else {
+			fmt.Println("structcheck: ok")
+		}
+	}
+	if len(vs) > 0 {
+		os.Exit(1)
+	}
+}
+
+func parseArgs(args []string) (tree, base string, asJSON bool, err error) {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--json" || a == "-json":
+			asJSON = true
+		case a == "--base" || a == "-base":
+			if i+1 >= len(args) {
+				return "", "", false, fmt.Errorf("--base needs a tree")
+			}
+			i++
+			base = args[i]
+		case strings.HasPrefix(a, "--base="):
+			base = strings.TrimPrefix(a, "--base=")
+		case strings.HasPrefix(a, "-"):
+			return "", "", false, fmt.Errorf("unknown flag %s", a)
+		default:
+			if tree != "" {
+				return "", "", false, fmt.Errorf("more than one tree given")
+			}
+			tree = a
+		}
+	}
+	if tree == "" {
+		return "", "", false, fmt.Errorf("no tree given")
+	}
+	return tree, base, asJSON, nil
+}
+
+// srcFile is one parsed non-test file of the tree.
+type srcFile struct {
+	rel    string // e.g. internal/refund/usecase.go
+	pkgDir string // e.g. internal/refund
+	base   string // e.g. usecase.go
+	ast    *ast.File
+}
+
+func check(root string) ([]Violation, error) {
+	mod, err := modulePath(filepath.Join(root, "go.mod"))
+	if err != nil {
+		return nil, err
+	}
+	files, err := load(root)
+	if err != nil {
+		return nil, err
+	}
+	c := &checker{mod: mod, set: map[Violation]bool{}}
+	for _, f := range files {
+		switch {
+		case strings.HasPrefix(f.rel, "internal/"):
+			c.imports(f)
+			c.storeAccess(f)
+			c.rolePlacement(f)
+		case strings.HasPrefix(f.rel, "cmd/"):
+			c.wiring(f)
+		}
+	}
+	out := make([]Violation, 0, len(c.set))
+	for v := range c.set {
+		out = append(out, v)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.File != b.File {
+			return a.File < b.File
+		}
+		if a.Rule != b.Rule {
+			return a.Rule < b.Rule
+		}
+		return a.Detail < b.Detail
+	})
+	return out, nil
+}
+
+// load parses every non-test .go file under internal/ and cmd/, skipping vendor, testdata and hidden directories.
+func load(root string) ([]srcFile, error) {
+	var files []srcFile
+	for _, top := range []string{"internal", "cmd"} {
+		dir := filepath.Join(root, top)
+		if _, err := os.Stat(dir); os.IsNotExist(err) {
+			continue
+		}
+		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			name := d.Name()
+			if d.IsDir() {
+				if path != dir && (name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")) {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+				return nil
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			rel = filepath.ToSlash(rel)
+			af, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+			if err != nil {
+				return err
+			}
+			files = append(files, srcFile{rel: rel, pkgDir: filepath.ToSlash(filepath.Dir(rel)), base: name, ast: af})
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return files, nil
+}
+
+type checker struct {
+	mod string
+	set map[Violation]bool
+}
+
+func (c *checker) add(rule, file, detail string) {
+	c.set[Violation{Rule: rule, File: file, Detail: detail}] = true
+}
+
+// moduleImports maps the local name of each module import in f to its path relative to the module root
+// (e.g. "payment" -> "internal/payment").
+func (c *checker) moduleImports(f *ast.File) map[string]string {
+	m := map[string]string{}
+	for _, imp := range f.Imports {
+		ip, _ := strconv.Unquote(imp.Path.Value)
+		if ip != c.mod && !strings.HasPrefix(ip, c.mod+"/") {
+			continue
+		}
+		target := strings.TrimPrefix(strings.TrimPrefix(ip, c.mod), "/")
+		name := target[strings.LastIndex(target, "/")+1:]
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		m[name] = target
+	}
+	return m
+}
+
+// leaf packages import nothing of the module and may be imported everywhere.
+var leaf = func() map[string]bool {
+	m := map[string]bool{}
+	for _, p := range strings.Split("{{LEAF_PACKAGES}}", ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			m[p] = true
+		}
+	}
+	return m
+}()
+
+// imports is the import rule.
+func (c *checker) imports(f srcFile) {
+	for _, imp := range f.ast.Imports {
+		ip, _ := strconv.Unquote(imp.Path.Value)
+		if ip != c.mod && !strings.HasPrefix(ip, c.mod+"/") {
+			continue
+		}
+		target := strings.TrimPrefix(strings.TrimPrefix(ip, c.mod), "/")
+		if target == f.pkgDir {
+			continue
+		}
+		switch {
+		case target == "cmd" || strings.HasPrefix(target, "cmd/"):
+			c.add("import", f.rel, "imports "+target+" (nothing under internal/ may import cmd/)")
+		case target == "testkit" || strings.HasPrefix(target, "testkit/"):
+			c.add("import", f.rel, "imports "+target+" (nothing under internal/ may import testkit/)")
+		case leaf[f.pkgDir]:
+			c.add("import", f.rel, "imports "+target+" (a leaf package has no dependencies within the module)")
+		case leaf[target]:
+		case f.base == "usecase.go" || f.base == "http.go":
+		default:
+			c.add("import", f.rel, "imports "+target+" (only usecase.go or http.go may use another domain)")
+		}
+	}
+}
+
+// storeAccess: usecase.go and http.go never touch a Store, their own domain's or another's.
+func (c *checker) storeAccess(f srcFile) {
+	if f.base != "usecase.go" && f.base != "http.go" {
+		return
+	}
+	mods := c.moduleImports(f.ast)
+	const why = " (use cases and handlers never use a store)"
+	var visit func(n ast.Node) bool
+	visit = func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.ImportSpec:
+			return false
+		case *ast.SelectorExpr:
+			if x.Sel.Name == "Store" || x.Sel.Name == "NewStore" {
+				if id, ok := x.X.(*ast.Ident); ok {
+					if _, isPkg := mods[id.Name]; isPkg {
+						c.add("store_access", f.rel, "uses "+id.Name+"."+x.Sel.Name+why)
+						return false
+					}
+				}
+				c.add("store_access", f.rel, "uses "+exprString(x)+why)
+				return false
+			}
+		case *ast.KeyValueExpr:
+			// Command{Store: s}: the key is a field name, not the type; report it once and look at the value.
+			if k, ok := x.Key.(*ast.Ident); ok && k.Name == "Store" {
+				c.add("store_access", f.rel, "sets a Store field"+why)
+				ast.Inspect(x.Value, visit)
+				return false
+			}
+		case *ast.Ident:
+			if x.Name == "Store" || x.Name == "NewStore" {
+				c.add("store_access", f.rel, "uses "+x.Name+why)
+			}
+		}
+		return true
+	}
+	ast.Inspect(f.ast, visit)
+}
+
+// wiring: in cmd/, a store goes only into Command or Query values.
+func (c *checker) wiring(f srcFile) {
+	ast.Inspect(f.ast, func(n ast.Node) bool {
+		fn, ok := n.(*ast.FuncDecl)
+		if !ok || fn.Body == nil {
+			return true
+		}
+		stores := storeVars(fn.Body)
+		if len(stores) == 0 {
+			return false
+		}
+		var walk func(n ast.Node)
+		walk = func(n ast.Node) {
+			ast.Inspect(n, func(m ast.Node) bool {
+				switch x := m.(type) {
+				case *ast.CompositeLit:
+					t := typeName(x.Type)
+					for _, el := range x.Elts {
+						v := el
+						if kv, ok := el.(*ast.KeyValueExpr); ok {
+							v = kv.Value
+						}
+						if id, ok := v.(*ast.Ident); ok && stores[id.Name] {
+							if !isCommandOrQuery(t) {
+								c.add("store_access", f.rel, "passes store "+id.Name+" into "+t+" (stores go only into Command or Query)")
+							}
+							continue
+						}
+						walk(v)
+					}
+					return false
+				case *ast.CallExpr:
+					name := typeName(x.Fun)
+					if strings.HasSuffix(name, "Routes") {
+						for _, a := range x.Args {
+							if id, ok := a.(*ast.Ident); ok && stores[id.Name] {
+								c.add("store_access", f.rel, "passes store "+id.Name+" into "+name+" (stores go only into Command or Query)")
+							}
+						}
+					}
+				}
+				return true
+			})
+		}
+		walk(fn.Body)
+		return false
+	})
+}
+
+// storeVars returns the names of variables in body assigned from x.NewStore(...), NewStore(...) or &x.Store{...}.
+func storeVars(body *ast.BlockStmt) map[string]bool {
+	vars := map[string]bool{}
+	note := func(lhs []ast.Expr, rhs []ast.Expr) {
+		if len(lhs) != len(rhs) {
+			return
+		}
+		for i, r := range rhs {
+			if isStoreCtor(r) {
+				if id, ok := lhs[i].(*ast.Ident); ok && id.Name != "_" {
+					vars[id.Name] = true
+				}
+			}
+		}
+	}
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.AssignStmt:
+			note(x.Lhs, x.Rhs)
+		case *ast.ValueSpec:
+			lhs := make([]ast.Expr, len(x.Names))
+			for i, id := range x.Names {
+				lhs[i] = id
+			}
+			note(lhs, x.Values)
+		}
+		return true
+	})
+	return vars
+}
+
+func isStoreCtor(e ast.Expr) bool {
+	switch x := e.(type) {
+	case *ast.CallExpr:
+		n := typeName(x.Fun)
+		return n == "NewStore" || strings.HasSuffix(n, ".NewStore")
+	case *ast.UnaryExpr:
+		if cl, ok := x.X.(*ast.CompositeLit); ok && x.Op == token.AND {
+			n := typeName(cl.Type)
+			return n == "Store" || strings.HasSuffix(n, ".Store")
+		}
+	}
+	return false
+}
+
+func isCommandOrQuery(t string) bool {
+	last := t[strings.LastIndex(t, ".")+1:]
+	return last == "Command" || last == "Query"
+}
+
+// rolePlacement: exported declarations sit in their role file.
+func (c *checker) rolePlacement(f srcFile) {
+	if leaf[f.pkgDir] {
+		return
+	}
+	mods := c.moduleImports(f.ast)
+	want := func(name, file, role string) {
+		if f.base != file {
+			c.add("role_placement", f.rel, name+" belongs in "+file+" ("+role+")")
+		}
+	}
+	for _, d := range f.ast.Decls {
+		switch x := d.(type) {
+		case *ast.GenDecl:
+			if x.Tok != token.TYPE {
+				continue
+			}
+			for _, s := range x.Specs {
+				ts := s.(*ast.TypeSpec)
+				switch ts.Name.Name {
+				case "Store":
+					want("type Store", "store.go", "data access")
+				case "Command":
+					want("type Command", "command.go", "changes within the domain")
+				case "Query":
+					want("type Query", "query.go", "reads within the domain")
+				default:
+					if ts.Name.IsExported() && f.base != "usecase.go" {
+						if dep := crossDomainField(ts, mods, f.pkgDir); dep != "" {
+							c.add("role_placement", f.rel, "type "+ts.Name.Name+" holds "+dep+"; a flow that uses another domain belongs in usecase.go")
+						}
+					}
+				}
+			}
+		case *ast.FuncDecl:
+			if !x.Name.IsExported() {
+				continue
+			}
+			if x.Recv != nil && len(x.Recv.List) == 1 {
+				switch strings.TrimPrefix(typeName(x.Recv.List[0].Type), "*") {
+				case "Store":
+					want("Store."+x.Name.Name, "store.go", "data access")
+				case "Command":
+					want("Command."+x.Name.Name, "command.go", "changes within the domain")
+				case "Query":
+					want("Query."+x.Name.Name, "query.go", "reads within the domain")
+				}
+			} else if x.Recv == nil && x.Name.Name == "NewStore" {
+				want("func NewStore", "store.go", "data access")
+			}
+			if f.base != "http.go" && isHandler(x.Type) {
+				name := x.Name.Name
+				if x.Recv != nil && len(x.Recv.List) == 1 {
+					name = strings.TrimPrefix(typeName(x.Recv.List[0].Type), "*") + "." + name
+				}
+				c.add("role_placement", f.rel, "handler "+name+" belongs in http.go")
+			}
+		}
+	}
+}
+
+// crossDomainField returns "pkg.Query" or "pkg.Command" if the struct type holds another module domain's Query or
+// Command (leaf packages excluded), or "".
+func crossDomainField(ts *ast.TypeSpec, mods map[string]string, self string) string {
+	st, ok := ts.Type.(*ast.StructType)
+	if !ok {
+		return ""
+	}
+	for _, fld := range st.Fields.List {
+		t := fld.Type
+		if s, ok := t.(*ast.StarExpr); ok {
+			t = s.X
+		}
+		sel, ok := t.(*ast.SelectorExpr)
+		if !ok || (sel.Sel.Name != "Query" && sel.Sel.Name != "Command") {
+			continue
+		}
+		id, ok := sel.X.(*ast.Ident)
+		if !ok {
+			continue
+		}
+		if target, ok := mods[id.Name]; ok && target != self && !leaf[target] {
+			return id.Name + "." + sel.Sel.Name
+		}
+	}
+	return ""
+}
+
+// isHandler reports whether a func takes *http.ServeMux, or both http.ResponseWriter and *http.Request.
+func isHandler(ft *ast.FuncType) bool {
+	var mux, w, r bool
+	for _, p := range ft.Params.List {
+		switch typeName(p.Type) {
+		case "*http.ServeMux":
+			mux = true
+		case "http.ResponseWriter":
+			w = true
+		case "*http.Request":
+			r = true
+		}
+	}
+	return mux || (w && r)
+}
+
+// typeName renders an identifier, selector, pointer or generic instantiation as text: Store, *Store, pkg.Query.
+func typeName(e ast.Expr) string {
+	switch x := e.(type) {
+	case *ast.Ident:
+		return x.Name
+	case *ast.SelectorExpr:
+		return typeName(x.X) + "." + x.Sel.Name
+	case *ast.StarExpr:
+		return "*" + typeName(x.X)
+	case *ast.IndexExpr:
+		return typeName(x.X)
+	case *ast.IndexListExpr:
+		return typeName(x.X)
+	case *ast.ParenExpr:
+		return typeName(x.X)
+	}
+	return "?"
+}
+
+// exprString renders a selector chain such as u.Refunds.Store; calls and index expressions are shortened.
+func exprString(e ast.Expr) string {
+	switch x := e.(type) {
+	case *ast.Ident:
+		return x.Name
+	case *ast.SelectorExpr:
+		return exprString(x.X) + "." + x.Sel.Name
+	case *ast.CallExpr:
+		return exprString(x.Fun) + "()"
+	case *ast.IndexExpr:
+		return exprString(x.X) + "[]"
+	case *ast.StarExpr:
+		return "*" + exprString(x.X)
+	case *ast.ParenExpr:
+		return exprString(x.X)
+	}
+	return "?"
+}
+
+func modulePath(gomod string) (string, error) {
+	f, err := os.Open(gomod)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	s := bufio.NewScanner(f)
+	for s.Scan() {
+		if fields := strings.Fields(s.Text()); len(fields) == 2 && fields[0] == "module" {
+			return fields[1], nil
+		}
+	}
+	return "", fmt.Errorf("%s: no module line", gomod)
+}

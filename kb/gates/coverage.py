@@ -836,8 +836,21 @@ def main_resolver(argv: list[str]) -> int:
     return 0
 
 
+def _indeterminate(project_dir: str, files_given: bool) -> str | None:
+    """Why the gate cannot see the changes, or None. Changes come from git unless --files names them."""
+    d = Path(project_dir)
+    if not d.is_dir():
+        return f"폴더가 없다: {project_dir}"
+    if not files_given:
+        r = subprocess.run(["git", "-C", str(d), "rev-parse", "--is-inside-work-tree"], capture_output=True, text=True)
+        if r.returncode != 0 or r.stdout.strip() != "true":
+            return f"git 저장소가 아니다: {project_dir} — 변경 파일을 알 수 없다 (--files 로 직접 줄 수 있다)"
+    return None
+
+
 def main_gate(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="coverage-gate", description="세션 종료 커버리지 게이트 (경고만)")
+    ap = argparse.ArgumentParser(prog="coverage-gate", description="세션 종료 커버리지 게이트 (경고만)",
+                                 allow_abbrev=False)   # --project was read as --project-dir (order 2026.12.13-02)
     ap.add_argument("--project-dir", required=True)
     def since_arg(v: str) -> str:
         try:
@@ -872,6 +885,11 @@ def main_gate(argv: list[str]) -> int:
         path, n = write_baseline(args.project_dir, tier.root, get_store(args.db))
         print(f"기준선 저장: {path} — 소유 명세 없는 소스 {n}개")
         return 0
+    seen = _indeterminate(args.project_dir, bool(args.files))
+    if seen:   # a gate that saw nothing does not say clean (order 2026.12.13-02)
+        msg = f"커버리지 게이트 — 판정 불가 (깨끗함이 아님): {seen}"
+        print(msg); print(msg, file=sys.stderr)
+        return 3
     fm = read_session_fm(args.session) if args.session else {}
     res = run_gate(args.project_dir, fm, args.files, args.since, args.db)
     if args.covers_candidates:

@@ -16,7 +16,7 @@ Next.js n'est pas un prérequis de Core.
 
 ### Budget de page.tsx
 
-`page.tsx` ne fait que **résoudre les params · garde d'authentification · metadata · placer une seule Section**. Les hooks d'état serveur (query/mutation) et les appels transport sont interdits : on les descend dans un Feature Block.
+`page.tsx` ne fait que **résoudre les params · garde d'authentification · metadata · préchargement côté serveur · placer une seule Section**. Le préchargement n'autorise qu'une chose : appeler `queryClient.prefetchQuery(...)` avec la fabrique de clés et les options de requête de DataState, puis transmettre le résultat par `HydrationBoundary` ([TanStack Query: Advanced SSR](https://tanstack.com/query/latest/docs/framework/react/guides/advanced-ssr), DEC-2026-12-09-12). Les hooks client (query/mutation) et les appels de mutation sont interdits : on les descend dans un Feature Block.
 Si plusieurs Sections sont nécessaires, on place un composant d'assemblage `{Route}Page` dans la zone Feature, et page.tsx ne rend que ce composant.
 
 ## Pages Router
@@ -36,3 +36,7 @@ Dans une structure où plusieurs applications (zones) sont réunies sous un mêm
 - Un paquet de shell qui traverse les zones (navigation, provider de session) est l'**App Shell**. Il ne référence pas de Feature Block.
 - Le QueryClient pouvant ne pas être séparé par zone, le premier élément de la query key est l'identifiant de zone (`profiles/frontend.next-web/docs/fr/frontend-query-state.md`).
 - Le passage d'une zone à l'autre se fait uniquement par lien (URL). On n'importe pas le Feature Block d'une autre zone.
+
+## Utiliser React sans Next
+
+Si l'on construit des écrans React avec un outil comme Vite, les règles de couches et de noms s'appliquent telles quelles (DEC-2026-12-09-13). Seules les parties propres à Next disparaissent (route file, composants serveur, préchargement dans `page.tsx`), et Route Surface devient la configuration du routeur et les composants d'entrée des écrans. Le modèle dependency-cruiser s'utilise de la même façon. Un profil distinct pour ce type d'écrans sera créé quand un deuxième projet l'utilisera.

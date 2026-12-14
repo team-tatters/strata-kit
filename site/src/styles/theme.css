@@ -1,13 +1,23 @@
-/* Starlight 테마 토큰: 랜딩(landing.css)과 같은 팔레트를 공유한다. */
+/* Starlight 테마 토큰: 홈(home.css)과 같은 팔레트 — 키트 심볼의 짙은 초록 층과 셰일 바탕을 문서에도 쓴다. */
 :root {
   --sl-font: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --sl-color-accent-low: #1d3329;
   --sl-color-accent: #4f9a77;
   --sl-color-accent-high: #bfe3d0;
+  --sl-color-bg: #111b19;
+  --sl-color-bg-nav: #16231f;
+  --sl-color-bg-sidebar: #111b19;
+  --sl-color-hairline-light: #2f423c;
+  --sl-color-hairline: #263832;
 }
 :root[data-theme='light'] {
   --sl-color-accent-low: #d3e6dc;
   --sl-color-accent: #2f6b50;
   --sl-color-accent-high: #173a2a;
+  --sl-color-bg: #f3f6f2;
+  --sl-color-bg-nav: #e9ede8;
+  --sl-color-bg-sidebar: #f3f6f2;
+  --sl-color-hairline-light: #d3dcd5;
+  --sl-color-hairline: #c3cfc7;
 }
 .sl-markdown-content :is(p, li) { word-break: keep-all; }

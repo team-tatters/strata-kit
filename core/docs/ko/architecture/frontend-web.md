@@ -22,7 +22,7 @@ Core에는 import/path/정적분석으로 검증 가능한 책임 경계만 둡�
 | Primitive UI | Foundation |
 | Semantic Component | Foundation, Contract, Primitive UI |
 | Feature Block | Foundation, Contract, DataState, Primitive UI, Semantic Component |
-| Route Surface | Foundation, Contract, Feature Block, App Shell |
+| Route Surface | Foundation, Contract, DataState(서버 측 미리 받기만), Feature Block, App Shell |
 | App Shell | Foundation, Contract, DataState, Primitive UI, Semantic Component |
 
 ## Variants
@@ -114,7 +114,7 @@ URL 진입점, route params, 권한 경계, 화면 조립을 담당합니다.
 **규칙:**
 - Feature Block을 배치합니다 — 원칙적으로 Section 하나. 둘 이상이면 `{RouteName}Page` 조립 컴포넌트를 둡니다. 이 조립 컴포넌트는 놓인 위치(routes·features)와 무관하게 Route Surface입니다 — layer-map에서 Feature Block 매핑보다 앞에 둡니다.
 - 재사용 UI로 export하지 않습니다.
-- transport 직접 호출은 금지됩니다. DataState 훅 호출도 금지됩니다 — `can_reference`에 DataState가 없습니다.
+- transport 직접 호출은 금지됩니다. DataState 는 서버 측 미리 받기에만 씁니다 — 키 팩토리와 DataState 의 조회 옵션으로 `queryClient.prefetchQuery` 를 부르고 `HydrationBoundary` 로 넘깁니다. 클라이언트 DataState 훅(`use…Query`, `use…Mutation`)과 변경 호출은 금지이고, diff 규칙 `no-client-datastate-in-route` 가 새 줄을 검사합니다(DEC-2026-12-09-12).
 
 라우터별 파일 규칙은 Core가 아니라 framework convention에서 정의합니다.
 

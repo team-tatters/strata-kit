@@ -16,7 +16,7 @@ Next.js 不是 Core 的必要前提。
 
 ### page.tsx 预算
 
-`page.tsx` 只做 **params 解析 · 认证守卫 · metadata · 放置一个 Section**。服务端状态 hook（query/mutation）和 transport 调用被禁止 — 下沉到 Feature Block。
+`page.tsx` 只做 **params 解析 · 认证守卫 · metadata · 服务端预取 · 放置一个 Section**。预取只允许用 key 工厂和 DataState 的查询选项调用 `queryClient.prefetchQuery(...)`，再交给 `HydrationBoundary`（[TanStack Query: Advanced SSR](https://tanstack.com/query/latest/docs/framework/react/guides/advanced-ssr)，DEC-2026-12-09-12）。客户端 hook（query/mutation）和变更调用被禁止 — 下沉到 Feature Block。
 如果需要两个或更多 Section，就在 Feature 区域放一个 `{Route}Page` 组装组件，page.tsx 只渲染这一个组件。
 
 ## Pages Router
@@ -36,3 +36,7 @@ Core 边界是相同的。直接调用 transport 以及 DataState 调用的位�
 - 跨 zone 的壳包（导航·会话 provider）是 **App Shell**。不得引用 Feature Block。
 - 各 zone 的 QueryClient 可能没有分离，因此 query key 的第一个元素是 zone 标识符（`profiles/frontend.next-web/docs/zh/frontend-query-state.md`）。
 - zone 之间的跳转只通过链接（URL）进行。不得 import 其他 zone 的 Feature Block。
+
+## 不用 Next 而用 React 时
+
+即使用 Vite 之类的工具编写 React 界面，层和命名规则也照样适用（DEC-2026-12-09-13）。去掉的只有 Next 特有的部分（route file、服务端组件、`page.tsx` 预取），Route Surface 则变成路由配置和界面入口组件。dependency-cruiser 模板也用同样的方式使用。为这类界面单独准备的配置文件，等出现第二个使用项目时再建。

@@ -1,0 +1,13 @@
+# What tools/install_checks.py installs for this profile (DEC-2026-12-10-05). Templates are in this folder.
+checks:
+  default: layers
+  choices:
+    layers:
+      title: a Python layer check for a single crate, run by one test (no dependency to fetch; direction between the layer modules, use case to use case)
+      files:
+        - {from: check_rust_layers.py.template, to: "tools/strata/check_rust_layers.py"}
+        - {from: strata_layers.rs.template, to: "tests/strata_layers.rs"}
+      manual:
+        - "A crate with only a binary target (src/main.rs, no src/lib.rs) runs tests/ files too; nothing to add"
+        - "In a Cargo workspace the crates' Cargo.toml hold the direction: this check is for a single crate and is not needed there"
+      run: "python3 tools/strata/check_rust_layers.py .   (and cargo test, which runs it)"

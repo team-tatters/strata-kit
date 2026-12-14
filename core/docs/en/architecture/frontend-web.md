@@ -22,7 +22,7 @@ The layer relationship is a DAG, not a single linear tree.
 | Primitive UI | Foundation |
 | Semantic Component | Foundation, Contract, Primitive UI |
 | Feature Block | Foundation, Contract, DataState, Primitive UI, Semantic Component |
-| Route Surface | Foundation, Contract, Feature Block, App Shell |
+| Route Surface | Foundation, Contract, DataState (server-side prefetch only), Feature Block, App Shell |
 | App Shell | Foundation, Contract, DataState, Primitive UI, Semantic Component |
 
 ## Variants
@@ -114,7 +114,7 @@ Responsible for URL entry points, route params, permission boundaries and screen
 **Rules:**
 - Place Feature Blocks — in principle one Section. With two or more, add a `{RouteName}Page` assembly component. That assembly component is a Route Surface wherever it sits (routes or features) — in the layer-map, put its mapping before the Feature Block mapping.
 - Do not export it as reusable UI.
-- Direct transport calls are forbidden. DataState hook calls are also forbidden — DataState is not in `can_reference`.
+- Direct transport calls are forbidden. DataState is used only for server-side prefetching — call `queryClient.prefetchQuery` with the key factory and DataState's query options and pass the result through `HydrationBoundary`. Client DataState hooks (`use…Query`, `use…Mutation`) and mutation calls are forbidden, and the diff rule `no-client-datastate-in-route` checks new lines (DEC-2026-12-09-12).
 
 File rules per router are defined in the framework convention, not in Core.
 

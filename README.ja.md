@@ -36,7 +36,7 @@ strata-kit は、AI コーディングエージェントと協働するための
 | 考え方を理解する | [得られるもの](#得られるもの) | 記録・仕様・推奨カード・スキル・検査を一ページで |
 | 自分のスタックに合うルールを選ぶ | [プロファイル](#プロファイル) | 実プロジェクトで実証済みのプロファイルと、まだ草案のプロファイル |
 | 何かを調べる | [ドキュメント](#ドキュメント) | カード・スキル・コマンド・プロファイルの生成済み一覧表 |
-| まず限界を知る | [現状と限界](#現状と限界) | 計測したことと、まだ計測していないこと |
+| いまの状態を知る | [現在の状態](#現在の状態) | 何をどう計測したか、プロファイルの状態 |
 
 ## 対象
 
@@ -75,54 +75,66 @@ i18n/       用語集と翻訳待ちの印
 | `core.generic` | active |
 | `frontend.next-web` (Next.js / React) | active |
 | `backend.kotlin-spring-cqrs` | active |
-| `backend.go-service`, `backend.typescript-nest`, `cli.go`, `frontend.swiftui`, `service.rust` | draft |
+| `frontend.swiftui` | active |
+| `cli.go` | active |
+| `backend.go-service`, `backend.typescript-nest`, `service.rust` | draft |
 
 *active* は、そのプロファイルが実プロジェクトで使われ、レイヤールールの検査器がそこで実行されて記録を残したことを意味する。draft のプロファイルは文書とルールを備えているが、検査器はまだプロジェクトで実証されていない。
 
 ## クイックスタート
 
-必要なもの: Python 3.11+、git、MCP サーバー用の [uv](https://docs.astral.sh/uv/)、プラグイン用の Claude Code。
+必要なもの: Claude Code と、キットが自分の Python 環境を作るときに借りて使う [uv](https://docs.astral.sh/uv/)。
 
-1. キットと vault を用意する。vault はハンドオフ、タスク、知識文書、計測が置かれるプレーンな Markdown フォルダである（git リポジトリを推奨）。`kb vault-init` は `core/templates/vault/` のテンプレートから vault を作り、既存のファイルは決して上書きしない。
-
-   ```sh
-   git clone https://github.com/team-tatters/strata-kit.git ~/workspace/strata-kit
-   export STRATA_KIT=~/workspace/strata-kit
-   cd "$STRATA_KIT" && uv sync
-   python3 "$STRATA_KIT/kb" vault-init ~/workspace/vault --project my-app   # add --detached to keep Tier P in the vault
-   export STRATA_VAULT=~/workspace/vault        # required: the engine never guesses a vault path
-   ```
-
-2. Claude Code プラグインをビルドしてインストールする。
+1. プラグインをインストールする。strata-kit の公開リポジトリがプラグインのマーケットである。
 
    ```sh
-   python3 "$STRATA_KIT/tools/gen_claude_plugin.py" --locale en
-   claude plugin marketplace add "$STRATA_KIT/dist/claude"
+   claude plugin marketplace add team-tatters/strata-kit
    claude plugin install strata-kit@strata-kit
    ```
 
-   セッション開始ヘッダーのフック、圧縮前スナップショットのフック、スキル、六つの役割エージェント、知識ベースの MCP サーバーが登録される。Codex では `tools/gen_codex_bundle.py` がスキルと役割の指示を書き出す。
+   セッション開始のヘッダーフック、圧縮前のスナップショットフック、スキル、六つの役割エージェント、知識ベースの MCP サーバーが登録され、キットのツールとエンジンもプラグインの中に一緒に入っている。プラグインは一つで、六つの言語をすべて含んでいる。ガイダンスとスキルの言語はガイダンスを作るときに選ぶ。
 
-3. プロジェクトのガイダンスを生成する。エージェントに「このプロジェクトに strata のガイダンスを設定して」と頼んでもよい。
+2. 新しいセッションを開いてヘッダーを読む。最初に開いたセッションでキットは自分の Python 環境を作り、15 秒以内に準備できればそのセッションにすぐヘッダーが表示される。もっとかかると環境を準備中だという一行が表示され、ヘッダーは次のセッションから表示される。まだガイダンスのないフォルダなら、ヘッダーはガイダンスウィザードから実行するように言う。
 
-   ```sh
-   python3 "$STRATA_KIT/tools/wizard.py" diagnose  <project>
-   python3 "$STRATA_KIT/tools/wizard.py" recommend <project> --profile <id> --uses-vault yes
-   python3 "$STRATA_KIT/tools/wizard.py" generate  <project> --apply
-   python3 "$STRATA_KIT/tools/wizard.py" verify    <project>
+   ```text
+   strata: no .strata/profile.yaml here → run strata.init-wizard first · locale en
    ```
 
-4. プロジェクトでセッションを開く。ヘッダーがプロジェクトとその must カード、ファイルから読んだ次の行動を示す。やりたいことを伝えれば、入口スキルが適切なスキルに振り分ける。閉じるときは「handoff」と言う。
+   インストールはあなたのコンピューターをほとんど変えない。システムの Python、グローバルの pip、`PATH`、シェルの設定ファイルはそのままで、キットはすでにある uv で自分専用の環境を `~/.strata/runtime/` の下に作る。uv がなければ何もインストールせず、uv をインストールするか `STRATA_PYTHON` で使う Python を指定するよう、ヘッダーが案内する。消すときは `claude plugin uninstall strata-kit@strata-kit` を実行し、`~/.strata/runtime` を消す（インストールスクリプトで Codex のスキルをインストールしたなら `~/.strata/codex` も）。どのエンジンと Python が使われているかは `sh <plugin>/hooks/run.sh where` が示す。
 
-プロジェクトは、共有リポジトリに strata をまったく置かないこともできる（`detached`）。その場合、ガイダンスと記録は vault に置かれ、リポジトリには CI が実行するものだけが入る。
+3. 必要ならインストールスクリプトで任意の設定を追加する。vault（ハンドオフ、タスク、知識文書、計測が置かれるプレーンな Markdown フォルダ。git リポジトリを推奨）、Codex のスキル、開発用のキットのクローン（`--dev`）を受け持ち、プラグインのインストールも一緒に行う。既存のファイルは上書きせず、`--write-rc` を渡したときだけシェルの設定に環境変数を追記する。エンジンは vault の場所を推測しないので、`STRATA_VAULT` が vault を指している必要がある。
 
-## 現状と限界
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/team-tatters/strata-kit/main/install.sh | sh -s -- --project my-app --write-rc
+   ```
+
+4. プロジェクトでセッションを開き、エージェントに「このプロジェクトに strata のガイダンスを設定して、日本語で」と言う。ガイダンスウィザードのスキルが診断 → 提案 → 承認 → 生成 → 点検をたどり、選ぶことが出るたびに尋ねる。同じ段階をコマンドで実行することもできる。Claude Code のセッションは `STRATA_KIT` と `STRATA_PYTHON` を両方設定し、セッションの外では `sh <plugin>/hooks/run.sh where` が二つの値を示す。
+
+   ```sh
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" diagnose  <project>
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" recommend <project> --profile <id> --uses-vault yes --locale ja
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" generate  <project> --apply
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" verify    <project>
+   ```
+
+5. 次のセッションからは、ヘッダーがプロジェクトとその must カード、ファイルから読んだ次の行動を示す。やりたいことを言えば、入口のスキルが適切なスキルへ振り分ける。閉じるときは「handoff」と言う。
+
+プロジェクトは共有リポジトリに strata をまったく置かないこともできる（`detached`、インストールスクリプトの `--detached`）。このときガイダンスと記録は vault にあり、リポジトリは CI が実行するものだけを受け取る。キットを直す人のインストールは、文書のインストールページの「コントリビューター向けの手動インストール」にある。
+
+## 現在の状態
 
 - すべてのコアスキルには、スキルなしでは失敗し、スキルがあれば通過する圧力シナリオがある（`skills/*/evals/`）。
-- この方法が作業を良くするという根拠は、一人が少数のプロジェクトで得たものである。他の場所で再現されたことはなく、他の働き方より優れているという計測もまだない。
-- `core/docs/en/` 以下のドキュメントツリーと、ルールファイル、テンプレート、検査器の README は英語である。`kb` のコードコメントの多くと一部のコマンドラインメッセージはまだ韓国語である。
-- キットと並行して作られたオーケストレーター Quilt は、オプションのアダプターである（`--harness quilt`）。そのアダプターはまだこのリポジトリにない。ほかに Quilt に依存するものはない。
-- 新しいチームはすべての検査を `advisory` で始め、数値を見てからルール群を昇格させるべきである。
+- 効果は、Kotlin · NestJS · Go · Rust に移した 16 セッションの課題を Claude Haiku · Sonnet · Opus と Gemini で回し、キットなしと
+  キットありを同じ条件で比べて計測した。構造違反は三つの Claude モデルすべてで 8〜14 件から 0〜2 件に減り、隠しテストの
+  通過はそのままだった。ハンドオフを読んだ新しいセッションは、終わっていない作業の 83〜88% を改めて拾い上げた（なければ 24〜30%）。
+- 三つの draft プロファイル（Go サービス、NestJS、Rust）も、レイヤーを守る構造検査を備えている。
+- `core/docs/en/` 以下のドキュメントツリーと、ルールファイル、テンプレート、検査器の README は英語である。`kb` のコードコメントの多くと一部の
+  コマンドラインメッセージはまだ韓国語である。
+- キットと一緒に作られた作業環境 [Quilt](https://quilt.tatters.io) と一緒に使うと、一つのアカウントが使用量の上限に達しても、ほかの
+  サブスクリプションアカウントやほかのエージェントに切り替えて、キットのハンドオフから仕事を続けて実行する。vault は KB ピースとして
+  すべてのピースのセッションに提供され、エージェントが作った試案とレポートはアーティファクトピースにバージョンごとに積み重なる。
+  キットのどの部分も Quilt に依存しない。
+- 新しいチームはすべての検査を `advisory` で始め、数値を見てからのみルール群を昇格させるのがよい。
 
 ## コントリビュート
 

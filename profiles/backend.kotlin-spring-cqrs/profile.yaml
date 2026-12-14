@@ -23,6 +23,8 @@ profile:
   layers: L1 → LM1 → L2 → LM2 → L3 → Route
   enforcement:
   - archunit
+  enforcement_choices:   # alternatives: a project installs one template of each group (tools/doctor.py)
+  - [StrataLayerRulesTest.kt, StrataLayerMapTest.kt]   # greenfield (package_identifier) · brownfield (layer map)
   cards_default:
   - rec.data.soft-delete-only   # opt-in must, on by default for a service with a store (DEC-2026-10-29-14)
   - rec.backend.cqrs-layers

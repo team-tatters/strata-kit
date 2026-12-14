@@ -40,7 +40,7 @@ Autor: n0roo · Licencia: [MIT](LICENSE)
 | Entender la idea | [Qué ofrece](#qué-ofrece) | registros, especificaciones, tarjetas, skills y comprobaciones en una página |
 | Elegir las reglas para tu stack | [Perfiles](#perfiles) | qué perfiles están probados en un proyecto real y cuáles son borradores |
 | Consultar algo | [Documentación](#documentación) | tablas generadas de tarjetas, skills, comandos y perfiles |
-| Conocer antes los límites | [Estado y límites](#estado-y-límites) | qué se ha medido y qué no |
+| Saber en qué punto está | [Estado actual](#estado-actual) | qué se midió y cómo, y el estado de los perfiles |
 
 ## A quién va dirigido
 
@@ -108,7 +108,9 @@ i18n/       glosario y marcadores de traducción pendiente
 | `core.generic` | active |
 | `frontend.next-web` (Next.js / React) | active |
 | `backend.kotlin-spring-cqrs` | active |
-| `backend.go-service`, `backend.typescript-nest`, `cli.go`, `frontend.swiftui`, `service.rust` | draft |
+| `frontend.swiftui` | active |
+| `cli.go` | active |
+| `backend.go-service`, `backend.typescript-nest`, `service.rust` | draft |
 
 *active* significa que el perfil se usa en un proyecto real y que un verificador de sus reglas de capas se ha ejecutado
 allí y ha dejado un registro. Un perfil draft tiene sus documentos y reglas, pero sus verificadores aún no se han
@@ -116,59 +118,86 @@ probado en un proyecto.
 
 ## Inicio rápido
 
-Requisitos: Python 3.11+, git, [uv](https://docs.astral.sh/uv/) para el servidor MCP, Claude Code para el plugin.
+Requisitos: Claude Code y [uv](https://docs.astral.sh/uv/), que el kit toma prestado para crear su propio entorno de
+Python.
 
-1. Coloca el kit y un vault. El vault es una carpeta de Markdown simple (se recomienda un repositorio git) donde viven
-   los traspasos, las tareas, los documentos de conocimiento y las mediciones. `kb vault-init` crea uno a partir de las
-   plantillas de `core/templates/vault/`; nunca sobrescribe un archivo.
-
-   ```sh
-   git clone https://github.com/team-tatters/strata-kit.git ~/workspace/strata-kit
-   export STRATA_KIT=~/workspace/strata-kit
-   cd "$STRATA_KIT" && uv sync
-   python3 "$STRATA_KIT/kb" vault-init ~/workspace/vault --project my-app   # add --detached to keep Tier P in the vault
-   export STRATA_VAULT=~/workspace/vault        # required: the engine never guesses a vault path
-   ```
-
-2. Construye e instala el plugin de Claude Code.
+1. Instala el plugin. El repositorio público de strata-kit es el marketplace del plugin.
 
    ```sh
-   python3 "$STRATA_KIT/tools/gen_claude_plugin.py" --locale en
-   claude plugin marketplace add "$STRATA_KIT/dist/claude"
+   claude plugin marketplace add team-tatters/strata-kit
    claude plugin install strata-kit@strata-kit
    ```
 
    Registra el hook de la cabecera de inicio de sesión, un hook de instantánea previo a la compactación, las skills,
-   seis agentes de rol y el servidor MCP de la base de conocimiento. Para Codex, `tools/gen_codex_bundle.py` escribe las
-   skills y las instrucciones de los roles.
+   seis agentes de rol y el servidor MCP de la base de conocimiento; las herramientas y el motor del kit van dentro del
+   plugin. Hay un solo plugin y contiene los seis idiomas: el idioma de la guía y de las skills se elige al crear la
+   guía.
 
-3. Genera la guía de un proyecto, o pide al agente "configura la guía de strata para este proyecto".
+2. Abre una sesión nueva y lee la cabecera. En la primera sesión el kit crea su propio entorno de Python y, si está
+   listo en 15 segundos, la cabecera aparece ya en esa sesión. Si tarda más, aparece una línea que dice que el entorno se
+   está preparando, y la cabecera se ve a partir de la siguiente sesión. En una carpeta que aún no tiene guía, la
+   cabecera te dice que ejecutes primero el asistente.
 
-   ```sh
-   python3 "$STRATA_KIT/tools/wizard.py" diagnose  <project>
-   python3 "$STRATA_KIT/tools/wizard.py" recommend <project> --profile <id> --uses-vault yes
-   python3 "$STRATA_KIT/tools/wizard.py" generate  <project> --apply
-   python3 "$STRATA_KIT/tools/wizard.py" verify    <project>
+   ```text
+   strata: no .strata/profile.yaml here → run strata.init-wizard first · locale en
    ```
 
-4. Abre una sesión en el proyecto. La cabecera muestra el proyecto, sus tarjetas must y la siguiente acción leída de
+   La instalación casi no cambia nada en tu ordenador. El Python del sistema, el pip global, el `PATH` y los archivos
+   de configuración de la shell se quedan como están; el kit usa el uv que ya tienes para crear su propio entorno bajo
+   `~/.strata/runtime/`. Si no tienes uv, no se instala nada y la cabecera te indica que instales uv o que indiques con
+   `STRATA_PYTHON` el Python que quieres usar. Para quitarlo, ejecuta
+   `claude plugin uninstall strata-kit@strata-kit` y borra `~/.strata/runtime` (y `~/.strata/codex` si instalaste las
+   skills de Codex con el script de instalación). Qué motor y qué Python se usan lo muestra
+   `sh <plugin>/hooks/run.sh where`.
+
+3. Si lo necesitas, añade configuraciones opcionales con el script de instalación: un vault (una carpeta de Markdown
+   simple donde viven los traspasos, las tareas, los documentos de conocimiento y las mediciones; se recomienda un
+   repositorio git), skills para Codex y un clon de desarrollo del kit (`--dev`), y también instala el plugin. Nunca sobrescribe un archivo, y solo añade
+   variables de entorno a la configuración de la shell si pasas `--write-rc`. El motor nunca adivina dónde está el
+   vault, así que `STRATA_VAULT` tiene que apuntar a él.
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/team-tatters/strata-kit/main/install.sh | sh -s -- --project my-app --write-rc
+   ```
+
+4. Abre una sesión en el proyecto y dile al agente "configura la guía de strata para este proyecto, en español". La
+   skill del asistente recorre diagnóstico → propuesta → aprobación → generación → verificación y te pregunta en cada
+   elección. También puedes ejecutar los mismos pasos como comandos. Una sesión de Claude Code define `STRATA_KIT` y
+   `STRATA_PYTHON`, y fuera de la sesión `sh <plugin>/hooks/run.sh where` muestra los dos valores.
+
+   ```sh
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" diagnose  <project>
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" recommend <project> --profile <id> --uses-vault yes --locale es
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" generate  <project> --apply
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" verify    <project>
+   ```
+
+5. A partir de la siguiente sesión, la cabecera muestra el proyecto, sus tarjetas must y la siguiente acción leída de
    los archivos; di lo que quieres hacer y la skill de entrada lo enruta. Di "handoff" para cerrar.
 
-Un proyecto puede mantener strata completamente fuera de un repositorio compartido (`detached`): la guía y los
-registros viven entonces en el vault, y el repositorio solo recibe lo que ejecuta su CI.
+Un proyecto puede mantener strata completamente fuera de un repositorio compartido (`detached`, el `--detached` del
+script de instalación): la guía y los registros viven entonces en el vault, y el repositorio solo recibe lo que ejecuta
+su CI. La instalación para quien contribuye al kit está en «Instalación manual para quien contribuye», en la página de
+instalación de la documentación.
 
-## Estado y límites
+## Estado actual
 
 - Cada skill principal tiene escenarios de presión que fallan sin la skill y pasan con ella (`skills/*/evals/`).
-- La evidencia de que el método mejora el trabajo procede de una sola persona en un número reducido de proyectos. No
-  se ha reproducido en otros lugares, y todavía no hay ninguna medición que muestre que supera otras formas de trabajar.
+- El efecto se midió ejecutando una tarea de 16 sesiones, portada a Kotlin · NestJS · Go · Rust, con Claude Haiku · Sonnet
+  · Opus y Gemini, comparando sin el kit y con el kit en las mismas condiciones. Las violaciones de estructura bajaron de
+  8~14 a 0~2 con los tres modelos Claude, y las pruebas ocultas superadas se mantuvieron igual. Una sesión nueva que leyó
+  el traspaso volvió a señalar el 83~88% del trabajo sin terminar (sin él, el 24~30%).
+- Los tres perfiles draft (servicio Go, NestJS, Rust) también tienen ya comprobaciones de estructura que hacen respetar
+  las capas.
 - El árbol de documentación de `core/docs/en/` y los archivos de reglas, las plantillas y los README de los
   verificadores están en inglés. Muchos comentarios del código de `kb` y algunos mensajes de la línea de comandos siguen
   en coreano.
-- Quilt, el orquestador junto al que se construyó el kit, es un adaptador opcional (`--harness quilt`); su adaptador
-  aún no está en este repositorio. Nada más depende de él.
-- Los equipos nuevos deberían empezar con todas las comprobaciones en `advisory` y ascender una familia solo después de
-  ver sus números.
+- Si lo usas junto con [Quilt](https://quilt.tatters.io), el entorno de trabajo construido con el kit, aunque una cuenta
+  llegue a su límite de uso, se cambia a otra cuenta de suscripción o a otro agente y el trabajo sigue ejecutándose desde
+  el traspaso del kit. El vault se ofrece a las sesiones de todas las piezas como pieza KB, y las maquetas e informes que
+  crean los agentes se acumulan por versión en la pieza de artefactos. Ninguna parte del kit depende de Quilt.
+- Los equipos nuevos deberían empezar con todas las comprobaciones en `advisory` y ascender un conjunto de reglas solo
+  después de ver sus números.
 
 ## Contribuir
 

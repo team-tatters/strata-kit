@@ -55,6 +55,7 @@ card:
     es: Cada despliegue tiene una nota previa con hechos/suposiciones y reversión
     fr: Chaque déploiement a une note préalable distinguant faits/hypothèses et retour arrière
   source: core/docs/ko/methodology/execution-modes.md 절대 규칙 8
+  applies_fact: deploys   # DEC-2026-12-10-03: with the project's revision applicable_musts on, the entry view carries this card only where the project deploys somewhere. The card stays in the constitution's must clauses — no amendment (DEC-2026-12-13-02)
   strength: must
   profiles: []
   supersedes: []

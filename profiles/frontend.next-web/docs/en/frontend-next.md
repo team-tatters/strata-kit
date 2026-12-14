@@ -16,7 +16,7 @@ Next.js is not a required prerequisite of Core.
 
 ### page.tsx budget
 
-`page.tsx` does only **params resolution, auth guard, metadata, and placing one Section**. Server-state hooks (query/mutation) and transport calls are forbidden — push them down into a Feature Block.
+`page.tsx` does only **params resolution, auth guard, metadata, server-side prefetching, and placing one Section**. Prefetching is allowed only as calling `queryClient.prefetchQuery(...)` with the key factory and DataState's query options and passing the result through `HydrationBoundary` ([TanStack Query: Advanced SSR](https://tanstack.com/query/latest/docs/framework/react/guides/advanced-ssr), DEC-2026-12-09-12). Client hooks (query/mutation) and mutation calls are forbidden — push them down into a Feature Block.
 If more than one Section is needed, put a `{Route}Page` assembly component in the Feature area, and page.tsx renders only that one component.
 
 ## Pages Router
@@ -36,3 +36,7 @@ In a structure where several apps (zones) are merged under one domain through re
 - A shell package that spans zones (navigation, session provider) is the **App Shell**. It does not reference Feature Blocks.
 - The QueryClient may not be separated per zone, so the first element of a query key is the zone identifier (`profiles/frontend.next-web/docs/en/frontend-query-state.md`).
 - Moving between zones is done only through links (URLs). Never import another zone's Feature Block.
+
+## Using React without Next
+
+If you build React screens with a tool such as Vite, the layer and naming rules still apply (DEC-2026-12-09-13). Only the parts specific to Next drop out (route files, server components, prefetching in `page.tsx`), and Route Surface becomes the router configuration and the screen's entry components. The dependency-cruiser template is used the same way. A separate profile for such screens will be made when a second project uses it.

@@ -1,0 +1,46 @@
+---
+// The hero's cross-section, drawn after the kit's symbol: the vault's three kinds of record lie in layers (the work
+// log at the bottom, only added to; living docs above it; the generated index on top). A new session is a fault that
+// shifts the layers, and the thread stitches across it. The words come from the locale's "strata" block.
+interface Props {
+  t: { label: string; vault: string; index: string; indexNote: string; living: string; livingNote: string;
+    worklog: string; worklogNote: string; fault: string; tagline: string };
+}
+const { t } = Astro.props;
+// The thread zigzags down the fault, one stitch per segment, from the left layers to the right ones and back.
+const stitches = Array.from({ length: 14 }, (_, i) => {
+  const y = 10 + i * 23;
+  return i % 2 === 0 ? { x1: 12, y1: y, x2: 52, y2: y + 23 } : { x1: 52, y1: y, x2: 12, y2: y + 23 };
+});
+---
+<figure class="strata" aria-labelledby="strata-caption">
+  <div class="strata__cut">
+    <div class="strata__block strata__block--before">
+      <span class="strata__tab">{t.vault}</span>
+      <div class="band band--index"><span class="band__name">{t.index}</span><span class="band__note">{t.indexNote}</span></div>
+      <div class="band band--living"><span class="band__name">{t.living}</span><span class="band__note">{t.livingNote}</span></div>
+      <div class="band band--log"><span class="band__name">{t.worklog}</span><span class="band__note">{t.worklogNote}</span></div>
+    </div>
+    <div class="strata__fault">
+      <span class="strata__fault-label">{t.fault}</span>
+      <svg class="thread" viewBox="0 0 64 340" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <line class="thread__fault" x1="32" y1="0" x2="32" y2="340" />
+        {stitches.map((s, i) => (
+          <g style={`--i:${i}`}>
+            <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} />
+            <circle cx={s.x1} cy={s.y1} r="2.5" />
+          </g>
+        ))}
+      </svg>
+    </div>
+    <div class="strata__block strata__block--after" aria-hidden="true">
+      <div class="band band--index"></div>
+      <div class="band band--living"></div>
+      <div class="band band--log"></div>
+    </div>
+  </div>
+  <figcaption id="strata-caption">
+    <span class="strata__tagline" lang="en">{t.tagline}</span>
+    <span class="strata__label">{t.label}</span>
+  </figcaption>
+</figure>

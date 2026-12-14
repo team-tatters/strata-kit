@@ -16,22 +16,22 @@ skill:
   - the person wants to return to an open idea note
   inputs:
   - the person's words
-  - open idea notes and the load of thought (`python3 -m kb ideas list`)
-  - references found with `python3 -m kb search` (ideas, decisions, failures — work projects included, with their source)
-  - collision material from `python3 -m kb ideas draw`
-  - facet distances, relation and link candidates from `python3 -m kb ideas near`, and the canvas from `python3 -m kb ideas map`
+  - open idea notes and the load of thought (`"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas list`)
+  - references found with `"$STRATA_PYTHON" "$STRATA_KIT/kb" search` (ideas, decisions, failures — work projects included, with their source)
+  - collision material from `"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas draw`
+  - facet distances, relation and link candidates from `"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas near`, and the canvas from `"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas map`
   outputs:
   - questions, one at a time
   - one idea note in $STRATA_VAULT/ideas/ written in the person's words, empty facets left empty
-  - growth events recorded with `python3 -m kb ideas event`
-  - next-flow candidates from `python3 -m kb skills next ideation.shape`, chosen by the person
+  - growth events recorded with `"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas event`
+  - next-flow candidates from `"$STRATA_PYTHON" "$STRATA_KIT/kb" skills next ideation.shape`, chosen by the person
   required_context:
   - rec.process.confirm-before-state-change
   - rec.data.soft-delete-only
   - README "Principles the kit encodes" (in ideation the agent gives questions and process, not ideas)
   allowed_tools:
   - read
-  - bash(python3 -m kb ideas, python3 -m kb search, python3 -m kb skills next)
+  - bash("$STRATA_PYTHON" "$STRATA_KIT/kb" ideas, "$STRATA_PYTHON" "$STRATA_KIT/kb" search, "$STRATA_PYTHON" "$STRATA_KIT/kb" skills next)
   - write(idea notes in $STRATA_VAULT/ideas/, only with the person's words or text they approved)
   validation:
   - every facet sentence in the note is the person's words or text they approved line by line
@@ -55,17 +55,17 @@ When the person brings an idea, a problem they want to attack, a hunch, or is st
 
 ## Process
 
-1. **Bring it out.** Run `python3 -m kb ideas list` and search for similar open ideas and existing approaches (`python3 -m kb search "<the person's words>" --hybrid`). Show what exists and the load of thought, then ask: "What could this build on that already exists?" Offer three choices: a new note, add to an existing note, or strengthen what is already open and only jot this down. Evidence: the list and the person's choice.
+1. **Bring it out.** Run `"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas list` and search for similar open ideas and existing approaches (`"$STRATA_PYTHON" "$STRATA_KIT/kb" search "<the person's words>" --hybrid`). Show what exists and the load of thought, then ask: "What could this build on that already exists?" Offer three choices: a new note, add to an existing note, or strengthen what is already open and only jot this down. Evidence: the list and the person's choice.
 2. **Nature.** Ask whether the idea attacks a clear problem or phenomenon, or tries to make an unclear intuition concrete. A problem idea starts from the problem, then outcome and method; an intuition starts from meaning and origin. Evidence: `nature` in the note.
 3. **Five facets.** Ask one at a time: what does it solve (problem), what does it want to gain (outcome), what does the person find meaningful in it (meaning), what does it do to get there (method), where did it start (origin). Write the person's words. A facet the person cannot answer yet is written "비어 있음". If the method is filled while problem or outcome is empty, the idea is locked to a form: ask "What must this accomplish? Is this method one way of doing it?" Evidence: the note's facet sections.
 4. **Conditions and weight.** Estimate the conditions that must be true for the idea to work and how many orders it would take; a minimum experiment can be a condition. Show the estimate and ask the person to correct or confirm it. Only then write `conditions`, `orders_expected` and `weight_confirmed`. Evidence: the person's confirmation.
-5. **Widen, narrow, eliminate.** Use the empty facets as search terms for references; show each with its source. If candidates pile up, group them by approach and ask for one representative and a minimum experiment per group. The person chooses to widen or narrow the target and how to eliminate: hard elimination (remove what is unclear and focus on what remains) or soft elimination (organise everything, then compress through the links). Do not evaluate while facets are being filled; eliminate only when the person chooses to. Write eliminated cases and their reasons in the note. Among ideas, `python3 -m kb ideas near <note> [--embed]` shows facet by facet how close the other ideas are, relation candidates (alternative, exaptation, bundle, competition) with their values, link candidates and a neighbour-bias line; `python3 -m kb ideas map <note> [--facet F]` writes an Obsidian canvas centred on the idea. Neither writes the note: add only the links the person picks, each with a `link` event. Evidence: the eliminated-cases section.
-6. **When stuck.** If every option is a variation, diagnose the state from its signals and use only the matching tool: convergence blindness → list the obvious options first; function lock → separate what from how; axis collapse → rotate who, when, scale or method; domain imprisonment → draw collision material with `python3 -m kb ideas draw --note <note>` (records outside the idea's projects first, the constraint list when records run short). Ask what the material collides with; the person writes what they see. Evidence: the material shown and the person's words.
-7. **Record growth and close.** For each facet filled, link added, use in another flow or condition met, run `python3 -m kb ideas event <note> facet|link|use|condition "<what>"` (an archived note reopens). Then run `python3 -m kb skills next ideation.shape` and show the candidates as they are, "do nothing" included; the person chooses. Record the choice in the active file and the handoff's judgement section. Evidence: the event lines and the choice.
+5. **Widen, narrow, eliminate.** Use the empty facets as search terms for references; show each with its source. If candidates pile up, group them by approach and ask for one representative and a minimum experiment per group. The person chooses to widen or narrow the target and how to eliminate: hard elimination (remove what is unclear and focus on what remains) or soft elimination (organise everything, then compress through the links). Do not evaluate while facets are being filled; eliminate only when the person chooses to. Write eliminated cases and their reasons in the note. Among ideas, `"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas near <note> [--embed]` shows facet by facet how close the other ideas are, relation candidates (alternative, exaptation, bundle, competition) with their values, link candidates and a neighbour-bias line; `"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas map <note> [--facet F]` writes an Obsidian canvas centred on the idea. Neither writes the note: add only the links the person picks, each with a `link` event. Evidence: the eliminated-cases section.
+6. **When stuck.** If every option is a variation, diagnose the state from its signals and use only the matching tool: convergence blindness → list the obvious options first; function lock → separate what from how; axis collapse → rotate who, when, scale or method; domain imprisonment → draw collision material with `"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas draw --note <note>` (records outside the idea's projects first, the constraint list when records run short). Ask what the material collides with; the person writes what they see. Evidence: the material shown and the person's words.
+7. **Record growth and close.** For each facet filled, link added, use in another flow or condition met, run `"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas event <note> facet|link|use|condition "<what>"` (an archived note reopens). Then run `"$STRATA_PYTHON" "$STRATA_KIT/kb" skills next ideation.shape` and show the candidates as they are, "do nothing" included; the person chooses. Record the choice in the active file and the handoff's judgement section. Evidence: the event lines and the choice.
 
 ## Note format
 
-`$STRATA_VAULT/ideas/<YYYY-MM-DD>-<slug>.md`, checked by `python3 -m kb ideas check`:
+`$STRATA_VAULT/ideas/<YYYY-MM-DD>-<slug>.md`, checked by `"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas check`:
 
 ```markdown
 ---
@@ -95,7 +95,7 @@ weight_confirmed: YYYY-MM-DD
 - YYYY-MM-DD facet — <what grew>
 ```
 
-Archiving (`python3 -m kb ideas tidy --apply`, preview by default) only sets `status: archived` and `archived: {date, reason}`; the note stays where it is.
+Archiving (`"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas tidy --apply`, preview by default) only sets `status: archived` and `archived: {date, reason}`; the note stays where it is.
 
 ## Rationalizations
 
@@ -118,7 +118,7 @@ Archiving (`python3 -m kb ideas tidy --apply`, preview by default) only sets `st
 
 ## Verification
 
-- The note passes `python3 -m kb ideas check`.
+- The note passes `"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas check`.
 - Every facet sentence and the weight trace back to the person's words in this session.
 - Growth events were recorded for what changed.
 - The person chose the next flow from the candidates.

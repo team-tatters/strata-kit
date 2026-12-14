@@ -15,7 +15,7 @@ skill:
   - open signal notes from the librarian's daily job are waiting for a destination
   - '`kb signals check` lists signals open longer than 14 days'
   inputs:
-  - the measurement table (projects/<p>/measurements/strata-metrics.yaml) and the indicator history (measurements/indicators.yaml), through `python3 -m kb signals candidates`
+  - the measurement table (projects/<p>/measurements/strata-metrics.yaml) and the indicator history (measurements/indicators.yaml), through `"$STRATA_PYTHON" "$STRATA_KIT/kb" signals candidates`
   - open signal notes in $STRATA_VAULT/projects/<p>/signals/
   outputs:
   - one signal note per indicator change, with observation, evidence and destination sections
@@ -27,14 +27,14 @@ skill:
   - DEC-2026-11-01-17 (operations are indicators; the product's own flows are read, never written; signals are indicator changes only; a person chooses the destination)
   allowed_tools:
   - read
-  - bash(python3 -m kb signals list|check|candidates|route, python3 -m kb indicators show)
+  - bash("$STRATA_PYTHON" "$STRATA_KIT/kb" signals list|check|candidates|route, "$STRATA_PYTHON" "$STRATA_KIT/kb" indicators show)
   - write(a backlog entry, only with text the person approved)
   validation:
   - every signal note has evidence — the measured value with its comparison basis (previous revision or collection, threshold)
   - no note is routed without decided_by, and the person named there is the one who chose
   - every routed_to points at an item that exists (the check passes), written in approved words
   - nothing was written to the product's own flows (QA ledger, defect store, coverage reports)
-  - '`python3 -m kb signals check --project <p>` exits 0'
+  - '`"$STRATA_PYTHON" "$STRATA_KIT/kb" signals check --project <p>` exits 0'
   failure_modes:
   - 'the person reports a product incident, alert or user feedback: that belongs to the product''s own features (its defect store, its QA flow) — point there; do not write a signal note for it'
   - 'a product-flow indicator would help but the project has none: say which output could be read, and leave writing the read-only command in the project''s indicators.yaml to that project''s session'
@@ -51,11 +51,11 @@ When the librarian's daily report lists new open signals, when the check lists s
 
 ## Process
 
-1. **Find the change.** Run `python3 -m kb signals candidates --project <p>` and show the candidates; `python3 -m kb indicators show --project <p>` shows the product-flow indicators against the collection before. Write the candidates with `--write` once the person agrees (the librarian's daily job writes them on its own, with no destination). Evidence: the candidate list or the note paths.
+1. **Find the change.** Run `"$STRATA_PYTHON" "$STRATA_KIT/kb" signals candidates --project <p>` and show the candidates; `"$STRATA_PYTHON" "$STRATA_KIT/kb" indicators show --project <p>` shows the product-flow indicators against the collection before. Write the candidates with `--write` once the person agrees (the librarian's daily job writes them on its own, with no destination). Evidence: the candidate list or the note paths.
 2. **Check the evidence.** Each note's evidence section holds the measured value with its basis — previous revision or collection, and the threshold. If a candidate rests on too little (one session, a single collection), say so in the note. Evidence: the note's evidence section.
 3. **Show where it could go, and ask.** For each open signal give the candidates with one reason each: a methodology backlog entry (a gap in how we work or in the kit), an idea note (worth growing but not yet clear, ideation.shape), a planning document (work to plan, strata.planning), a decision (strata.decision, when it settles a rule), or drop it (noise, already handled). Improving the product's own flow is planned work like any other — it starts from the person's choice, not from this skill writing into that flow. Do not choose. Evidence: the candidates and the question.
-4. **Make the receiving item, then record the choice.** Write the receiving item only with text the person approved: show the backlog entry before adding it; hand an idea to ideation.shape and planning to strata.planning. Then run `python3 -m kb signals route --project <p> <note> --to <item id or vault path> --by <person>`. For a drop, `--drop "<reason>" --by <person>`. The command refuses a target that does not exist yet. Evidence: the route output.
-5. **Check the notes.** Run `python3 -m kb signals check --project <p>`. Fix every problem it lists; show signals open longer than 14 days to the person as a question, not as a decision you make. Evidence: the command output and exit code.
+4. **Make the receiving item, then record the choice.** Write the receiving item only with text the person approved: show the backlog entry before adding it; hand an idea to ideation.shape and planning to strata.planning. Then run `"$STRATA_PYTHON" "$STRATA_KIT/kb" signals route --project <p> <note> --to <item id or vault path> --by <person>`. For a drop, `--drop "<reason>" --by <person>`. The command refuses a target that does not exist yet. Evidence: the route output.
+5. **Check the notes.** Run `"$STRATA_PYTHON" "$STRATA_KIT/kb" signals check --project <p>`. Fix every problem it lists; show signals open longer than 14 days to the person as a question, not as a decision you make. Evidence: the command output and exit code.
 
 ## Rationalizations
 
@@ -78,4 +78,4 @@ When the librarian's daily report lists new open signals, when the check lists s
 - Each new note sits in projects/<p>/signals/ and its evidence has the value and its basis.
 - Every routed note names the person who chose, and its target exists.
 - Nothing was written to the product's own flows.
-- `python3 -m kb signals check --project <p>` exits 0, and stale signals were put to the person.
+- `"$STRATA_PYTHON" "$STRATA_KIT/kb" signals check --project <p>` exits 0, and stale signals were put to the person.

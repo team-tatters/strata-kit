@@ -202,6 +202,18 @@ def enforcement_templates(profile: str) -> list[str]:
     return sorted(p.name[:-len(".template")] for p in d.glob("*.template")) if d.is_dir() else []
 
 
+def enforcement_requirements(profile: str) -> list[tuple[str, ...]]:
+    """What a project must install: each top-level template on its own, except the profile's enforcement_choices —
+    alternatives (greenfield StrataLayerRulesTest · brownfield StrataLayerMapTest) of which one is enough."""
+    want = enforcement_templates(profile)
+    kp = KIT / "profiles" / profile / "profile.yaml"
+    pr = ((yaml.safe_load(kp.read_text(encoding="utf-8")) or {}).get("profile") or {}) if kp.is_file() else {}
+    groups = [tuple(n for n in g if n in want) for g in (pr.get("enforcement_choices") or []) if isinstance(g, list)]
+    groups = [g for g in groups if g]
+    grouped = {n for g in groups for n in g}
+    return [(w,) for w in want if w not in grouped] + groups
+
+
 def check_enforcement(project: Path, vault: Path | None = None, **_) -> list[Item]:
     m = manifest(project)
     prof = str(m.get("kit_profile") or "")
@@ -222,16 +234,19 @@ def check_enforcement(project: Path, vault: Path | None = None, **_) -> list[Ite
     else:
         t = tier_of(project)
         have = {p.name for p in ((t.root / "enforcement").glob("*") if t and (t.root / "enforcement").is_dir() else [])}
+        have |= {p.name for p in ([t.root / "layer-map.yaml"] if t else []) if p.is_file()}   # the layer map lives at the Tier P root (embedded or detached)
         have |= {Path(f).name for f in _git(project, "ls-files").stdout.splitlines()}
-        missing = [w for w in want if w not in have]
-        state = "설치됨" if not missing else ("설치 안 됨" if len(missing) == len(want) else "설치 불완전")
-        if len(missing) == len(want) and ran:
+        need = enforcement_requirements(prof)
+        missing = [" 또는 ".join(r) for r in need if not any(n in have for n in r)]
+        state = "설치됨" if not missing else ("설치 안 됨" if len(missing) == len(need) else "설치 불완전")
+        if len(missing) == len(need) and ran:
             out.append(Item("enforcement", "install", "advisory", f"검사기 설치됨 — 템플릿 대신 프로젝트의 검사기({', '.join(ran)})",
                             f"프로필 {prof} 템플릿은 없고, kb enforce 실행 기록이 {', '.join(ran)} 묶음에 있음",
                             "그대로 kb enforce run 으로 감싸 돌린다 — 템플릿 설치는 선택"))
         else:
-            out.append(Item("enforcement", "install", "advisory", f"검사기 {state}" + (f" — 빠짐: {', '.join(missing)}" if missing and len(missing) < len(want) else ""),
-                            f"프로필 {prof} 템플릿 {len(want)}개 중 {len(want) - len(missing)}개를 Tier P enforcement/ 또는 저장소에서 찾음",
+            out.append(Item("enforcement", "install", "advisory", f"검사기 {state}" + (f" — 빠짐: {', '.join(missing)}" if missing and len(missing) < len(need) else ""),
+                            f"프로필 {prof} 템플릿 {len(need)}개 중 {len(need) - len(missing)}개를 Tier P enforcement/ 또는 저장소에서 찾음"
+                            + (" (택일 묶음은 하나로 셈)" if len(need) < len(want) else ""),
                             f"{KIT.name}/profiles/{prof}/enforcement/README.md 대로 설치, 또는 프로젝트의 검사기를 kb enforce run 으로 감싼다"))
     if entries:
         last = max(entries, key=lambda e: str(e.get("at", "")))
@@ -318,7 +333,7 @@ def check_runtime(project: Path, rt: dict | None = None, **_) -> list[Item]:
     return out
 
 
-PLUGIN_PATHS = ("skills", "core/roles", "tools/gen_claude_plugin.py", "tools/wizard.py", "kb")   # what the plugin carries or runs
+PLUGIN_PATHS = ("skills", "core", "kb", "tools", "profiles", "pyproject.toml", "uv.lock")   # what the plugin carries (the engine is bundled, DEC-2026-12-09-08)
 
 
 def installed_plugin_registry() -> Path:
@@ -335,7 +350,7 @@ def check_plugin_lag(registry: Path, **_) -> list[Item]:
         plugins = (json.loads(registry.read_text(encoding="utf-8")) or {}).get("plugins") or {}
     except ValueError:
         return []
-    fix = "python3 tools/gen_claude_plugin.py --locale <loc> (깨끗한 트리에서) 후 claude plugin marketplace update strata-kit · claude plugin update strata-kit@strata-kit"
+    fix = "python3 tools/gen_claude_plugin.py (깨끗한 트리에서) 후 claude plugin marketplace update strata-kit · claude plugin update strata-kit@strata-kit"
     out = []
     for key, entries in plugins.items():
         if not key.startswith("strata-kit@"):

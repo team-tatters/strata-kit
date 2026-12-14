@@ -70,6 +70,14 @@ RAW_VIEW = [
 ]
 
 FILES = {
+    # route file: server-side prefetch allowed, client DataState hooks not (DEC-2026-12-09-12)
+    "src/app/orders/page.tsx": (
+        "export default async function OrdersPage() {\n"
+        "  await queryClient.prefetchQuery(orderListQuery(orderKeys.list()));\n"
+        "  const { data } = useOrderListQuery();\n"
+        "  return <HydrationBoundary state={dehydrate(queryClient)}><OrderListSection /></HydrationBoundary>;\n"
+        "}\n"
+    ),
     "src/features/order/OrderRawView.tsx": "\n".join(t for t, _ in RAW_VIEW) + "\n",
     # 컴포넌트에서 직접 무효화 — 위반
     "src/features/order/OrderListSection.tsx": (
@@ -180,6 +188,11 @@ class NextWebDiffRulesTest(unittest.TestCase):
         self.assertEqual((missing, extra), ([], []),
                          "놓친 줄: " + "; ".join(RAW_VIEW[i - 1][0].strip() for i in missing)
                          + " | 오탐 줄: " + "; ".join(RAW_VIEW[i - 1][0].strip() for i in extra))
+
+    def test_route_file_may_prefetch_but_not_use_client_hooks(self):
+        got = {(ln, rule) for f, ln, rule in self.hits if f == "src/app/orders/page.tsx"}
+        self.assertIn((3, "no-client-datastate-in-route"), got, self.out)
+        self.assertNotIn(2, {ln for ln, _ in got}, self.out)
 
     def test_legacy_line_not_checked(self):
         self.assertEqual(self._lines("src/legacy.tsx"), set())

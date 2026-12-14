@@ -93,7 +93,19 @@ recovery_steps:
     print(f"📸 Strata: Compaction 스냅샷 저장 — {now}")
     print(f"   복원 시 {active_rel} 참조")
 
-def main():
+def parse_args(argv):
+    import argparse
+    ap = argparse.ArgumentParser(
+        prog="kb pre-compact",
+        description="PreCompact hook: snapshot this session's active task file and the decisions index into "
+                    ".strata/local/last-compaction.yaml before the context is compacted. The hook JSON (session_id, cwd) "
+                    "comes on stdin; only a Strata project is written to. Always exits 0 so compaction is never blocked.")
+    ap.add_argument("--cwd", help="project directory to snapshot (default: the hook JSON's cwd, else the working directory)")
+    return ap.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(sys.argv[1:] if argv is None else argv)   # --help and a bad flag end here, before anything is written
     try:
         hook = json.load(sys.stdin) if not sys.stdin.isatty() else {}
     except Exception:
@@ -101,7 +113,7 @@ def main():
     hook = hook if isinstance(hook, dict) else {}
     session_id = hook.get("session_id")
     try:   # 컴팩션을 막지 않는다 — 실패는 한 줄로 말하고 0 으로 끝난다
-        project_root = get_project_root(hook.get("cwd"))
+        project_root = get_project_root(args.cwd or hook.get("cwd"))
         if not is_strata_project(project_root):
             return 0
         strata_dir = ensure_strata_dir(project_root)

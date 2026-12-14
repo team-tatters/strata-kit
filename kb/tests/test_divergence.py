@@ -71,6 +71,19 @@ class DivergenceTest(unittest.TestCase):
         _, line = dv.judge(self.vault, "demo", "DV-1", "plan_gap", "alice", today="2026-10-31")
         self.assertIn("기획 소유자 기획팀 김", line)                                  # the plan's owner, not the user
 
+    def test_reviewed_keeps_the_next_key_on_its_own_line(self):
+        # implementation: not last in the front matter — the newline before the next key was lost
+        # ('reviewed: 2026-12-07created: …') and a second judge failed on the broken YAML
+        f = self.vault / "projects/demo/planning/mid.md"
+        for impl in ("implementation:\n  status: implemented\n  spec: x\n",                       # reviewed added
+                     "implementation:\n  status: implemented\n  reviewed: 2026-10-01\n"):          # reviewed replaced
+            w(f, "---\ntitle: mid\ntype: planning\nproject: demo\n" + impl + "created: 2026-09-01\n---\n## 기획\ny\n")
+            for day in ("2026-12-07", "2026-12-08"):
+                self.assertTrue(dv.set_reviewed(self.vault, "projects/demo/planning/mid.md", day))
+                fm = yaml.safe_load(f.read_text(encoding="utf-8").split("---")[1])
+                self.assertEqual((str(fm["implementation"]["reviewed"]), str(fm["created"])), (day, "2026-09-01"))
+            self.assertTrue(f.read_text(encoding="utf-8").endswith("---\n## 기획\ny\n"))
+
     def test_reviewed_is_added_when_missing(self):
         plan = self.vault / "projects/demo/planning/bare.md"
         w(plan, "---\ntitle: bare\ntype: planning\nimplementation:\n  status: partial\n---\nbody\n")

@@ -51,12 +51,12 @@ card:
       fr: Les plans s'écrivent pour un lecteur sans contexte ; un élément en attente est un plan pour la session suivante
   counter_examples: []
   verification:
-    en: session-ledger validate rejects a pending item without blocker/unblocked_by
-    ko: session-ledger validate 가 blocker·unblocked_by 없는 미결을 거부한다
-    ja: session-ledger validate が blocker/unblocked_by のない未決項目を拒否する
-    zh: session-ledger validate 拒绝没有 blocker/unblocked_by 的待办项
-    es: session-ledger validate rechaza un pendiente sin blocker/unblocked_by
-    fr: session-ledger validate rejette un élément en attente sans blocker/unblocked_by
+    en: kb ledger validate rejects a pending item without blocker/unblocked_by, in a handoff file (in_progress) and in a ledger entry
+    ko: kb ledger validate 가 blocker·unblocked_by 없는 미결을 거부한다 — 핸드오프 파일(in_progress)과 ledger 엔트리 모두
+    ja: kb ledger validate が blocker/unblocked_by のない未決項目を拒否する — ハンドオフファイル(in_progress)と ledger エントリの両方
+    zh: kb ledger validate 拒绝没有 blocker/unblocked_by 的待办项——交接文件（in_progress）与 ledger 条目皆然
+    es: kb ledger validate rechaza un pendiente sin blocker/unblocked_by, tanto en un archivo de traspaso (in_progress) como en una entrada del ledger
+    fr: kb ledger validate rejette un élément en attente sans blocker/unblocked_by, dans un fichier de passation (in_progress) comme dans une entrée du ledger
   source: core/docs/ko/methodology/execution-modes.md 절대 규칙 9
   strength: must
   profiles: []

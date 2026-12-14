@@ -34,6 +34,9 @@ Usage
       # so edits made with sed or a heredoc cannot bypass the hook (set the PostToolUse matcher to Write|Edit|Bash)
 
 Exit codes: 0 pass · 2 violations · 1 run error.  Same as the hook contract (after.file.change).
+  A run that cannot check (PyYAML missing, layer-map or layer-rules missing or unreadable, no layers for the
+  variant, --all finding no .swift file) exits 1 and prints `[strata] indeterminate: <reason>` — never 0, so an
+  empty run is not recorded as clean. Wrap it as `kb enforce run --family layers --violation-exit 2 -- …`.
 
 Swift extension keys in layer-map.yaml
   variant: mobile
@@ -54,11 +57,19 @@ import re
 import subprocess
 import sys
 
+
+
+def cannot_check(reason):
+    """Nothing was checked: say so in the line kb enforce reads as indeterminate, and fail (exit 1, run error)."""
+    sys.stderr.write(f"[strata] indeterminate: {reason} — no file was checked\n")
+    return 1
+
+
 try:
     import yaml
 except ImportError:
-    sys.stderr.write("⚠ PyYAML is not installed, skipping the check (python3 -m pip install pyyaml)\n")
-    sys.exit(0)
+    sys.exit(cannot_check("PyYAML is not installed in this Python (" + sys.executable + "); run the checker with the "
+                          "kit's environment ($STRATA_KIT/.venv/bin/python) or install pyyaml"))
 
 DECL_RE = re.compile(
     r"^(?:@\w+(?:\([^)]*\))?[ \t]*)*"
@@ -93,8 +104,11 @@ def load_layer_rules(kit_root, project_root):
         os.path.join(kit_root or "", "core", "rules", "layer-rules.yaml"),
     ):
         if cand and os.path.isfile(cand):
-            return yaml.safe_load(read(cand))
-    return None
+            try:
+                return yaml.safe_load(read(cand)), cand
+            except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
+                return None, f"{cand}: {type(e).__name__}: {e}"
+    return None, None
 
 
 def resolve_variant(rules, layer_map):
@@ -102,7 +116,7 @@ def resolve_variant(rules, layer_map):
     variant = layer_map.get("variant") or stack.get("default_variant") or "web"
     variants = stack.get("variants", {})
     if variant not in variants:
-        sys.exit(f"layer-rules has no frontend variant '{variant}'")
+        return None, variant
     return variants[variant], variant
 
 
@@ -311,13 +325,23 @@ def main():
     root = os.path.abspath(a.project_root)
     lm_path = os.path.join(root, ".strata", "layer-map.yaml")
     if not os.path.isfile(lm_path):
-        sys.exit(f"layer-map not found: {lm_path}")
-    layer_map = yaml.safe_load(read(lm_path)) or {}
-    rules = load_layer_rules(a.kit_root, root)
-    if not rules:
-        sys.exit("layer-rules.yaml not found — pass --kit-root or set $STRATA_KIT (core/rules/layer-rules.yaml)")
+        return cannot_check(f"layer-map not found: {lm_path}")
+    try:
+        layer_map = yaml.safe_load(read(lm_path)) or {}
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
+        return cannot_check(f"layer-map unreadable: {lm_path}: {type(e).__name__}: {e}")
+    if not isinstance(layer_map, dict):
+        return cannot_check(f"layer-map is not a mapping: {lm_path}")
+    rules, where = load_layer_rules(a.kit_root, root)
+    if not isinstance(rules, dict):
+        return cannot_check(f"layer-rules unreadable: {where}" if where else
+                            "layer-rules.yaml not found — pass --kit-root or set $STRATA_KIT (core/rules/layer-rules.yaml)")
     variant_cfg, variant = resolve_variant(rules, layer_map)
-    layers = variant_cfg.get("layers", {})
+    if variant_cfg is None:
+        return cannot_check(f"layer-rules has no frontend variant '{variant}'")
+    layers = variant_cfg.get("layers") or {}
+    if not layers:
+        return cannot_check(f"layer-rules declares no layers for frontend variant '{variant}'")
     swift = layer_map.get("swift", {})
     roots = swift.get("sources") or ["."]
     feature_root = layer_map.get("feature_root")
@@ -346,7 +370,9 @@ def main():
     # .swift files outside swift.sources (test targets, generated mirrors, etc.) are not checked — skipped silently
     targets = [f for f in targets if f in files_layer]
     if not targets:
-        return 0
+        if a.all or not (a.file or a.changed):
+            return cannot_check(f"no .swift file under swift.sources {roots}")
+        return 0   # the hook or --changed touched nothing to check: a quiet pass is right
 
     violations = []
     for f in targets:

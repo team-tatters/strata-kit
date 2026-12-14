@@ -10,7 +10,7 @@ MIT, read at commit e0c84740c3f8388160f8dfcca366035e83243adb (2026-10-20): taste
 references, a rejection log with reasons, promotion only of signals that recur (there: three times across different
 sessions), and inferences marked as such. No text, file or code was copied. The strata version is written anew: one note
 per project or brand instead of per person, three different briefs as the promotion threshold, an expression note with
-computed relations, `python3 -m kb taste` checks, six locales (DEC-2026-11-01-10 · 11).
+computed relations, `"$STRATA_PYTHON" "$STRATA_KIT/kb" taste` checks, six locales (DEC-2026-11-01-10 · 11).
 
 ## design.brief — external design skills it may point to
 

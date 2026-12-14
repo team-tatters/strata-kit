@@ -1,0 +1,15 @@
+// Strata layer enforcement dependencies — add to the test scope
+dependencies {
+    testImplementation("com.tngtech.archunit:archunit:1.4.1")
+    testImplementation("org.yaml:snakeyaml:2.2")
+    // JUnit 5 comes with Spring Boot starter-test. If you do not use it:
+    // testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
+}
+
+// To inject the layer-rules.yaml path in CI (when there is no project-local .strata/ copy):
+// tasks.test {
+//     systemProperty("strata.layerRules", System.getenv("STRATA_LAYER_RULES") ?: "")
+// }
+
+// Warning mode (opt-in, brownfield adoption) and the central root source set + archCheck task:
+// see README.md "Warning mode" — the default stays the failing gate above.

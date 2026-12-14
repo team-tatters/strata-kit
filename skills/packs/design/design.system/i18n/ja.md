@@ -16,10 +16,10 @@
 2. **層を読む。** `system.md` の価値とムーブ、次に `data/principles.md`、次に画面が出るプラットフォームごとに `data/platform.md` の該当節。証拠: プラットフォームの名前。
 3. **作るとき — コードより先に名前を挙げる。** どの画面のどの状態が変わるか、その画面の仕事、この変更が使うムーブ(トークンと段階の名前、意図があるときだけ現す規則と状態の規則)を言います。段階に無い値は手で入れません。最も近い段階を使うか、新しい段階を本人に提案します。証拠: タスクか返答にあるその一覧。
 4. **キャプチャする。** 変更が触れる状態について `checks.yaml` のキャプチャコマンドを実行します(リリースでは全状態)。その経路で見えないもの — ネイティブウィンドウ、メニューバー — は動いているアプリで見るか、本人に尋ねます。証拠: キャプチャのパス。
-5. **スクリプトを実行する。** `python3 <このスキル>/scripts/lint_tokens.py <プロジェクト>/.strata/design/checks.yaml`。出力の行はそのまま報告に入れます。証拠: 最後の行と終了コード。
+5. **スクリプトを実行する。** `"$STRATA_PYTHON" <このスキル>/scripts/lint_tokens.py <プロジェクト>/.strata/design/checks.yaml`。出力の行はそのまま報告に入れます。証拠: 最後の行と終了コード。
 6. **判定する。** キャプチャごとに基準画面と比べます: まず感じ、次に画面と状態、破られた原則、直すムーブ、値は最後。重大度は blocking、misleading、inconsistent、polish です(`data/protocol.md`)。原則どうしがぶつかるときは例外として本人に上げます。証拠: 報告の表。
 7. **本人と一緒に書き戻す。** 価値、新しい段階、例外、キャプチャすべき状態は、本人が文を受け入れた後にだけ `system.md` や `checks.yaml` に入ります。証拠: 加えた行。
-8. **次。** `python3 -m kb skills next design.system`: 指摘が仕事になるなら strata.order、画面に直しではなく方向が要るなら design.brief、strata.review、または何もしない。
+8. **次。** `"$STRATA_PYTHON" "$STRATA_KIT/kb" skills next design.system`: 指摘が仕事になるなら strata.order、画面に直しではなく方向が要るなら design.brief、strata.review、または何もしない。
 
 ## 言い訳と反論
 

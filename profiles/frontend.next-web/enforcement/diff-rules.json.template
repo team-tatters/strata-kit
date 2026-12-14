@@ -15,6 +15,17 @@
       "message": "Do not use an HTTP verb in a new hook's name — use{Entity}Query / use{Entity}{Action}Mutation (naming-convention DataState) — calling existing hooks is allowed"
     },
     {
+      "id": "no-client-datastate-in-route",
+      "pattern": "\\buse[A-Z]\\w*(?:Query|Queries|Mutation)\\s*\\(",
+      "files": [
+        "**/app/**/page.tsx",
+        "**/app/**/layout.tsx",
+        "**/app/**/page.jsx",
+        "**/routes/**"
+      ],
+      "message": "A route file may use DataState only for server-side prefetch (queryClient.prefetchQuery with the key factory and DataState query options, handed down through HydrationBoundary) — client query/mutation hooks belong in the Feature Block Section (layer-rules Route_Surface, DEC-2026-12-09-12)"
+    },
+    {
       "id": "no-forbidden-component-suffix",
       "pattern": "(?:\\b(?:function|const|let|var|class)\\s+|\\bas\\s+)[A-Z]\\w*(?:Block|Container|Partial)\\b",
       "joinNext": true,

@@ -56,7 +56,7 @@ class LayerAuditRatioTest(unittest.TestCase):
         self.assertIn("[strata] coverage:", out)
 
     def test_cli_prints_the_ratio(self):
-        r = subprocess.run(["python3", str(KB), "check-layer", "--audit", "--project", str(self.repo)], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, str(KB), "check-layer", "--audit", "--project", str(self.repo)], capture_output=True, text=True)
         self.assertIn("레이어 맵이 덮는 비율 75%", r.stdout)
 
 

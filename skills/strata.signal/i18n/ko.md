@@ -10,11 +10,11 @@ librarian 의 일일 보고에 새 열린 신호가 있을 때, 검사가 오래
 
 ## 절차
 
-1. **변화를 찾습니다.** `python3 -m kb signals candidates --project <p>` 로 후보를 보이고, `python3 -m kb indicators show --project <p>` 로 제품 흐름 지표를 앞 수집과 비교해 보입니다. 사람이 동의하면 `--write` 로 씁니다(librarian 일일 작업은 행선지 없이 스스로 씁니다). 증거: 후보 목록이나 노트 경로.
+1. **변화를 찾습니다.** `"$STRATA_PYTHON" "$STRATA_KIT/kb" signals candidates --project <p>` 로 후보를 보이고, `"$STRATA_PYTHON" "$STRATA_KIT/kb" indicators show --project <p>` 로 제품 흐름 지표를 앞 수집과 비교해 보입니다. 사람이 동의하면 `--write` 로 씁니다(librarian 일일 작업은 행선지 없이 스스로 씁니다). 증거: 후보 목록이나 노트 경로.
 2. **근거를 확인합니다.** 노트마다 근거 절에 측정값과 그 기준 — 앞 판이나 앞 수집, 그리고 문턱 — 이 있습니다. 후보가 기댄 것이 너무 적으면(세션 하나, 수집 한 번) 노트에 그렇게 적습니다. 증거: 노트의 근거 절.
 3. **갈 수 있는 곳을 보이고 묻습니다.** 열린 신호마다 후보와 이유 한 줄씩을 보입니다: 방법론 백로그 항목(일하는 방식이나 kit 의 빈 곳), 아이디어 노트(키울 만하지만 아직 분명하지 않음, ideation.shape), 기획 문서(계획할 일, strata.planning), 결정(규칙을 정하게 되면 strata.decision), 버림(소음, 이미 처리됨). 제품 자신의 흐름을 고치는 것도 다른 일과 같은 계획된 일입니다 — 이 스킬이 그 흐름에 쓰는 것이 아니라 사람의 선택에서 시작합니다. 고르지 않습니다. 증거: 후보와 질문.
-4. **받는 쪽을 만들고 선택을 기록합니다.** 받는 쪽은 사람이 승인한 문장으로만 씁니다. 백로그 항목은 넣기 전에 보이고, 아이디어는 ideation.shape 로, 기획은 strata.planning 으로 넘깁니다. 그다음 `python3 -m kb signals route --project <p> <노트> --to <항목 id 또는 vault 경로> --by <사람>` 을 실행합니다. 버리면 `--drop "<이유>" --by <사람>` 입니다. 명령은 아직 없는 대상을 거부합니다. 증거: route 출력.
-5. **노트를 검사합니다.** `python3 -m kb signals check --project <p>` 를 실행합니다. 보인 문제는 모두 고칩니다. 14일 넘게 열린 신호는 에이전트가 정하지 않고 질문으로 사람에게 보입니다. 증거: 명령 출력과 종료 코드.
+4. **받는 쪽을 만들고 선택을 기록합니다.** 받는 쪽은 사람이 승인한 문장으로만 씁니다. 백로그 항목은 넣기 전에 보이고, 아이디어는 ideation.shape 로, 기획은 strata.planning 으로 넘깁니다. 그다음 `"$STRATA_PYTHON" "$STRATA_KIT/kb" signals route --project <p> <노트> --to <항목 id 또는 vault 경로> --by <사람>` 을 실행합니다. 버리면 `--drop "<이유>" --by <사람>` 입니다. 명령은 아직 없는 대상을 거부합니다. 증거: route 출력.
+5. **노트를 검사합니다.** `"$STRATA_PYTHON" "$STRATA_KIT/kb" signals check --project <p>` 를 실행합니다. 보인 문제는 모두 고칩니다. 14일 넘게 열린 신호는 에이전트가 정하지 않고 질문으로 사람에게 보입니다. 증거: 명령 출력과 종료 코드.
 
 ## 합리화
 
@@ -37,4 +37,4 @@ librarian 의 일일 보고에 새 열린 신호가 있을 때, 검사가 오래
 - 새 노트마다 projects/<p>/signals/ 에 있고, 근거에 값과 기준이 있다.
 - routed 노트마다 고른 사람이 적혀 있고 대상이 존재한다.
 - 제품 자신의 흐름에 쓴 것이 없다.
-- `python3 -m kb signals check --project <p>` 가 0 으로 끝났고, 오래 열린 신호는 사람에게 물었다.
+- `"$STRATA_PYTHON" "$STRATA_KIT/kb" signals check --project <p>` 가 0 으로 끝났고, 오래 열린 신호는 사람에게 물었다.

@@ -8,7 +8,6 @@
 
 | Stage | Takes in | Leaves | Next can start when | Role | Lives in | Now |
 |---|---|---|---|---|---|---|
-| Idea | the person's words, a hunch, a problem | one idea note (five facets, conditions, confirmed weight) | the person chooses — there is no threshold; an idea can be used at any stage | builder | pack `ideation` (`ideation.shape`, `kb ideas`) | exists |
 | Planning | an idea note, or a planning source from outside (Notion, a ticket) | a planning bundle: the source (`source/`), evidence (`audit/`: fact list, crosswalk, defects, isolated rules, impact), refined documents (PRD, Logical Tech Spec) — only refined documents and decisions are injected | `kb planning check` shows no row without a destination, no double count, no code expression, and a fresh-context check ran | builder | core `strata.planning` | exists |
 | Specification | a planning document | desired specification: goals, scope, testable criteria with evidence, constraints, difference list | every criterion names its evidence | builder | core `strata.spec` | exists |
 | Design | a specification or request with something to design (document, physical object, image, post, screen) | the person's design brief (purpose, audience, medium, constraints, references with reactions, acceptance criteria, deliverable), leaning on the project's or brand's taste note and techniques with computed relations | the person judged the acceptance criteria and the deliverable is pointed at with `design_ref` — into a product, the frontend design contract (the implementation flow, independent of the pack) takes over | builder | pack `design` (`design.brief`, `design.taste`, `design.system`) | exists (pack) |
@@ -18,9 +17,15 @@
 | Review | a decision or change worth a second look | the reviewer's answer and what was done with it | the answer is acted on | reviewer | core `strata.review` | exists |
 | Release | a verified change | a deployment with a pre-deploy note (facts, assumptions, rollback) | only what a local run cannot confirm is checked in the environment | operator | card `rec.deploy.only-for-env-specific-verification`, role operator — the deploy procedure differs per project, so the core keeps no skill (DEC-2026-11-01-17) | yes (card and role) |
 | Operate | the running system: strata's own measurements, and the outputs of the product's own flows (a QA ledger, coverage test cases), read only | indicators over time; one signal note for each indicator that moved the worse way, with the destination a person chose | a person has chosen what to improve (a methodology backlog entry, a decision, an idea note, a planning document, or drop) and the receiving item exists | librarian (daily indicators and candidates), builder (with the person) | core `strata.signal`, `kb indicators` (the project's read-only commands in its Tier P `indicators.yaml`), `kb signals`. The kit never writes to the product's flows; product incidents and feedback are the product's own (DEC-2026-11-01-17) | yes |
+
+Two things are not stages of the flow. Growing an idea and looking back on past work are not required by the kit as a step in the order; the person calls them when the person judges they are needed. That is not because they matter less. Growing a thought and looking back belong to the person, so the kit does not decide when they happen.
+
+| Called by the person | Takes in | Leaves | Next can start when | Role | Lives in | Now |
+|---|---|---|---|---|---|---|
+| Idea | the person's words, a hunch, a problem | one idea note (five facets, conditions, confirmed weight) | the person chooses — there is no threshold; an idea can be used at any stage | builder | pack `ideation` (`ideation.shape`, `kb ideas`) | exists |
 | Retrospective | a period, a project or one decision | the person's learning note and candidates handed on | the person has explained in their own words | builder | core `strata.retro` | exists |
 
-From the retrospective and from operation, the flow returns to ideas and the backlog.
+From operation, and from a retrospective when the person has called one, the flow returns to ideas and the backlog.
 
 ## How the stages' outputs link
 

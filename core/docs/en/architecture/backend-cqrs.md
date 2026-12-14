@@ -13,14 +13,16 @@
 
 ## Layers
 
+Layer IDs (`L1_Component` and the like) are identifiers that tools read, so they stay as they are; the name people read pairs the full name with the abbreviation, as in "No-Dependency Component Layer (L1)" (DEC-2026-12-09-10). The number after L is the height, and an LM layer sits between two layers and serves the layer directly above it.
+
 | Layer | Role | May reference | Reference within the same layer |
 |---|---|---|---|
-| L1 Component | Framework-independent pure functions, constants, types. Common, domain, utility | None | Allowed (common utilities) |
-| LM1 Inherite | Common foundation injected into L2 — audit-field Base Entity, DB and cache connection settings, common Repository interfaces, transaction foundation | L1 | Allowed |
-| L2 DataLayer | Per-domain data access. **Lower tier** Repository, DSL Template; **upper tier** CommandService, QueryService | L1, LM1 | The lower tier does not know the upper tier. Same-tier references are forbidden |
-| LM2 Coordinate | Reusable business flow that bundles a combination of L2 elements for the same domain concern | L2 | Forbidden |
-| L3 Composite | One use case. CompositeService, Listener (events), Task (schedules) | LM2, L2 | Forbidden |
-| Route Controller | Receives HTTP, validates, injects auth context, converts responses, maps errors | L3 | Allowed (common middleware) |
+| No-Dependency Component Layer (L1) | Framework-independent pure functions, constants, types; transaction ports and domain contract types | None | Allowed (common utilities) |
+| Shared Base Layer (LM1) | Common foundation injected into L2 — audit-field Base Entity, DB and cache connection settings, common Repository interfaces, implementations of the transaction port | L1 | Allowed |
+| Data Access Layer (L2) | Per-domain data access. Simple control only; it does not open transactions. **Lower tier** Repository, DSL Template; **upper tier** CommandService, QueryService | L1, LM1 | The lower tier does not know the upper tier. Same-tier references are forbidden |
+| Domain Coordination Layer (LM2) | Reusable business flow that bundles a combination of L2 elements for the same domain concern | L2 | Forbidden |
+| Use-Case Composition Layer (L3) | One use case — it bundles, computes, shapes the result into the response, and opens the transaction. CompositeService, Listener (events), Task (schedules) | LM2, L2 | Forbidden |
+| Request Entry Layer (Route) | Receives HTTP, validates, injects auth context, converts responses, maps errors | L3 | Allowed (common middleware) |
 
 ### L1 Component
 
@@ -35,9 +37,11 @@ The foundation that L2 inherits or has injected. Base Entity (audit fields such 
 | Tier | Elements | Rule |
 |---|---|---|
 | Lower tier — data access | `Repository` (implements an ORM or ODM interface), `Template` (complex DSL-based queries) | Does not reference the upper tier. Repository and Template do not reference each other either |
-| Upper tier — services | `CommandService` (create, update, delete; transactions), `QueryService` (read-only) | Uses the lower tier. A service must not reference another service |
+| Upper tier — services | `CommandService` (create, update, delete; runs inside a transaction opened outside it), `QueryService` (read-only) | Uses the lower tier. A service must not reference another service |
 
 - One function handles only one entity. Combining multiple entities is the responsibility of LM2 and L3.
+- L2 does only simple data control. A CommandService does not open a transaction itself; it runs inside the transaction that L3 (or LM2) opened and only declares that it needs one (Spring `MANDATORY`, a Go `*db.Queries` bound to a transaction, a Rust `&mut Transaction` argument). A repository only receives a transaction or session and does not commit (DEC-2026-12-09-11).
+- Persistent entities do not reach the way in (controller, route): what the end takes and returns are types defined for that purpose, and the conversion is finished before the answer gets there. Outside the domain only the upper tier is visible, and the lower tier is hidden by the language's visibility.
 - The query side may join several tables and return a DTO directly. The read model need not go through the domain model.
 
 ### LM2 Coordinate
@@ -46,9 +50,12 @@ Place it when a combination of L2 calls belonging to the same domain concern is 
 
 ### L3 Composite
 
-Performs one use case.
+Performs one use case. It does three things — it **bundles** several L2 and LM2 calls, **computes** values by calling pure objects that need no injection, and **shapes** the result into the use case's response (DEC-2026-12-09-11).
 
-- `{Domain}CommandCompositeService` · `{Domain}QueryCompositeService` — if the action must be visible, `{Domain}{Action}CompositeService` (example: `EmissionManageCompositeService`)
+- **L3 opens the transaction.** Whether it is one entity or several entities that must be saved together, L3 opens the transaction through the transaction port. The port is a small interface without framework types, placed in L3 itself or in L1; its implementation lives in LM1 and is wired at the entry point. So L3 has no need to reference LM1 directly.
+- **Other domains only through contracts.** Do not call another domain's L3 or L2. Reach it only through a contract the supplying domain publishes (a facade, a query API, events) or through a port the consuming side owns, and place contract types at L1 height. Which side owns the contract is decided by the language binding.
+
+- `{Domain}CommandCompositeService` · `{Domain}QueryCompositeService` — if the action must be visible, `{Domain}{Action}CompositeService` (example: `PaymentRefundCompositeService`)
 - `{Domain}Listener` — event-driven background processing
 - `{Domain}Task` — schedule-driven background processing
 
@@ -121,23 +128,36 @@ ES-CQRS replaces the L2 write side with the ES Track. A command flows L3 → Agg
 
 The infrastructure level is chosen in stages: inline projection using PG only (no extra cost, immediate consistency) → PG outbox + in-process worker → message broker → per-service EventStore + broker.
 
+## Language-wide principles
+
+Apart from the layers, the principles that hold in every language are in the rule file's `principles` (DEC-2026-12-09-11). How each language expresses them is set by the profile documents.
+
+- Define a port small, only as much as the consuming side needs, and let a single entry point wire the implementation.
+- Create interfaces and traits only at boundaries where implementations are swapped. Do not create them just to group code.
+- Do not look up dependencies by name or string (bean-name lookup, service locator). Static checks cannot see a type reference.
+- Domain packages and modules do not import each other directly. Other domains are reached through contracts.
+- A cycle between modules is a design signal. Break it with events or lift the shared concern into LM2.
+- Tests may use adapters or doubles that production code cannot use. Boundary checks exclude tests by default and say so.
+
+Command-line tools and daemons that are not CQRS-shaped use the `cli` layer set, which carries the same idea over as **entry → core → adapter**. Adapters do simple control with the outside, the core is where the work is bundled, and a single entry point picks the implementations and wires them (profile `cli.go`).
+
 ## Per-language projections
 
-The same layer meaning is carried into each language's best-supported structure. There are three common principles — the **deployment/module unit comes first** (modules by feature or domain), layers are expressed inside it as **roles (files, types, suffixes)**, and boundaries are blocked by **that language's compiler, package system and linter**.
+The same layer meaning is carried into each language's best-supported structure. There are three common principles — the layer layout is stated in **the vessel every project of that language has** (package segments, package paths, module paths, folders and file suffixes); a **stronger vessel** (Gradle modules, a Cargo workspace, Nest modules), where there is one, is laid on top so that the compiler or the container holds the direction (the layout is not skipped because there is none); and boundaries are blocked by **that language's compiler, package system and linter** (DEC-2026-12-11-09).
 
-| Language | Representative stack | Module unit | Layer expression | Boundary enforcement | Document |
+| Language | Representative stack | Layer expression (in every project) | Stronger vessel on top (where there is one) | Boundary enforcement | Document |
 |---|---|---|---|---|---|
-| Kotlin·Java | Spring Boot · Spring Data JPA · jOOQ | Gradle module (entity, service) | Package + suffix (CommandService, CompositeService) | ArchUnit (reads this rule YAML at runtime), Kotlin `internal` | `profiles/backend.kotlin-spring-cqrs/docs/en/backend-kotlin-spring.md` |
-| Go | Standard `net/http` (1.22 routing) · `pgx` · `sqlc` | Feature package (`internal/<domain>/`) | Role files inside the package (`command.go`, `query.go`, `store.go`, `http.go`) | No import cycles (compiler), `internal/`, `depguard`, `go-arch-lint` | `profiles/backend.go-service/docs/en/backend-go.md` |
-| Rust | `axum` · `tokio` · `sqlx` | Cargo workspace crate | Crates (domain, app, infra, api) and modules, `pub(crate)` | `Cargo.toml` dependency direction (compile time), visibility | `profiles/service.rust/docs/en/backend-rust-layers.md` |
-| TypeScript | NestJS · (Prisma or TypeORM) | Nest module (per domain) | Provider suffix and module `exports` | Nest DI (a provider that is not exported cannot be injected), `dependency-cruiser` | `profiles/backend.typescript-nest/docs/en/backend-nest.md` |
+| Kotlin·Java | Spring Boot · Spring Data JPA · jOOQ | Package segment + suffix (CommandService, CompositeService) | Gradle modules — `:data:<domain>` per domain, `:service:<app>` per deployment unit | ArchUnit (reads this rule YAML at runtime); with modules, the compiler and Kotlin `internal` | `profiles/backend.kotlin-spring-cqrs/docs/en/backend-kotlin-spring.md` |
+| Go | Standard `net/http` (1.22 routing) · `pgx` · `sqlc` | Layer directories under `internal/` (`kit`, `platform`, `dataservice`, `coordinate`, `usecase`, `handler`) and one package per concern | None of its own — the package already is the compile boundary | No import cycles (compiler), `internal/`, lowercase identifiers, `depguard` | `profiles/backend.go-service/docs/en/backend-go.md` |
+| Rust | `axum` · `tokio` · `sqlx` | Module paths (kit, domain, infra, app, api) — top-level modules of a single crate, `pub(crate)` | Crates of the same names in a Cargo workspace | In a workspace, `Cargo.toml` dependency direction (compile time); in a single crate, visibility and checking the `use` lines | `profiles/service.rust/docs/en/backend-rust-layers.md` |
+| TypeScript | NestJS · (Prisma or TypeORM) | Folders under `src/<domain>/` (`data/`, `coordinate/`) and file suffixes | Nest modules (per domain) and `exports` — providers come from the container | Nest DI (a provider that is not exported cannot be injected), `dependency-cruiser` | `profiles/backend.typescript-nest/docs/en/backend-nest.md` |
 
 The `language_patterns` of the machine-readable rules (`core/rules/layer-rules.yaml`) carry four projections — kotlin, go, rust, typescript — and L2 declares its two tiers through `tiers` (lower, upper) (order 2026.10.29-07 task-04, cross-checked 2026-10-29). What the enforcement tools read today is only the kotlin projection (the ArchUnit template) and the layer-level `can_reference` and `cross_reference`, so `tiers` and the ban on same-tier references within the same domain are still declarations — enforcement will be added in a separate change after measurement.
 
 ## Extensions pending a decision (analysis stage)
 
-The following three from the 2026-10-29 analysis are not yet decisions. Once decided, they will be reflected in this document and in the projection documents.
+Of the three items from the 2026-10-29 analysis, the first has been decided; the other two are not yet decisions.
 
-- **Public contract of a module** — other modules see only the contract (interfaces, dedicated types, events). Move the remote-call interfaces that now live on the consumer side to the provider side and detach them from the transport.
+- **Public contract of a module** — decided (DEC-2026-12-09-11): other domains see only the contract (interfaces, dedicated types, events) (the L3 section above). Whether to move remote-call interfaces to the provider side and detach them from the transport is decided in the language binding.
 - **Write unit as the aggregate** — change the L2 write side from "one entity" to "one aggregate", and hide entity-level writes behind module visibility. Handle it together with the two L2 tiers above.
 - **Module ownership of migration history** — a module owns its schema and history tables, and DB dependencies between modules go only through public views.

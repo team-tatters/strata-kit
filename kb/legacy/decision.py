@@ -4,7 +4,8 @@
 정본 규칙: DEC-2026-08-19-05
   - 정본: {tier_p}/decisions/DEC-{date}-{NN}[-{slug}].yaml (1결정 = 1파일)
   - {tier_p}/decisions.yaml 은 레코드에서 재생성되는 T0 인덱스 — 손편집 금지
-  - 채번(NN)·인덱스 재생성은 이 CLI만 수행 (flock 직렬화 — 동시 다중 세션 안전)
+  - 채번(NN)·인덱스 재생성은 이 CLI만 수행 (flock 직렬화 — 동시 다중 세션 안전). NN 은 이 체크아웃의 레코드와
+    다른 로컬 브랜치·가져온 원격 ref(refs/heads · refs/remotes)의 레코드를 모두 피한다 — 브랜치 간 id 충돌 방지
   - Tier P 위치는 placement profile을 따름 (strata_paths.resolve_tier_p)
 
 DEC 노트 미러 (DEC-2026-08-19-03, 배선: DEC-2026-08-21-01):
@@ -324,8 +325,45 @@ def _check_duplicates(records, repair: bool, tier) -> list[tuple[Path, dict]]:
     return _load_records(tier.decisions_dir)
 
 
-def _next_nn(decisions_dir: Path, date: str, exclude: Path | None = None) -> int:
-    used = set()
+def _git_out(cwd: Path, *args: str, stdin: str | None = None) -> str | None:
+    try:
+        r = subprocess.run(["git", "-C", str(cwd), *args], input=stdin, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def _ids_on_other_refs(decisions_dir: Path, date: str) -> set[int]:
+    """NN already taken for `date` on any local branch or fetched remote-tracking ref (refs/heads, refs/remotes).
+
+    The records directory of this checkout is not the only place an id lives: a branch not merged yet holds its
+    own records, and numbering from this checkout alone collided three times across branches. One process lists the
+    ref tips, one batch resolves each tip's records tree, and `git ls-tree` runs once per distinct tree (branches that
+    did not touch the records share it). Outside git, or when git fails, the answer is empty — numbering falls back
+    to this checkout."""
+    prefix = _git_out(decisions_dir, "rev-parse", "--show-prefix")
+    if prefix is None:
+        return set()
+    prefix = prefix.strip().rstrip("/")
+    tips = _git_out(decisions_dir, "for-each-ref", "--format=%(objectname)", "refs/heads", "refs/remotes")
+    if not tips:
+        return set()
+    commits = sorted({t for t in tips.split() if t})
+    checked = _git_out(decisions_dir, "cat-file", "--batch-check",
+                       stdin="".join(f"{c}:{prefix}\n" for c in commits) if prefix else "".join(f"{c}^{{tree}}\n" for c in commits))
+    trees = sorted({line.split()[0] for line in (checked or "").splitlines() if line.split()[1:2] == ["tree"]})
+    used: set[int] = set()
+    for tree in trees:
+        names = _git_out(decisions_dir, "ls-tree", "--full-tree", "--name-only", tree) or ""
+        for name in names.splitlines():
+            m = RECORD_RE.match(name)
+            if m and m.group(1) == date:
+                used.add(int(m.group(2)))
+    return used
+
+
+def _next_nn(decisions_dir: Path, date: str, exclude: Path | None = None, other_refs: bool = True) -> int:
+    used = _ids_on_other_refs(decisions_dir, date) if other_refs else set()
     for f in decisions_dir.glob(f"DEC-{date}-*.yaml"):
         if exclude is not None and f == exclude:
             continue

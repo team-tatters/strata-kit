@@ -22,6 +22,13 @@ card:
     zh: 任何状态变更（文件、提交、部署、删除、外部调用）之前，先说明目的、影响和回滚方式并取得确认；读取除外。
     es: Antes de cualquier cambio de estado (archivos, commits, despliegues, borrados, llamadas externas) muestra propósito, impacto y reversión y obtén confirmación; las lecturas quedan exentas.
     fr: Avant tout changement d'état (fichiers, commits, déploiements, suppressions, appels externes), montrer le but, l'impact et le retour arrière et obtenir une confirmation ; les lectures sont exemptées.
+  revised_short_claim:   # DEC-2026-12-12-03: the entry-view line when a run's revision has assume_proceed on — for runs with nobody there; the article's own claim and short_claim stay as they are
+    en: Write your assumption down and proceed. Only before a commit, push, deploy, delete or external call, show purpose, impact and rollback and get confirmation.
+    ko: 가정을 적고 진행한다. 커밋·푸시·배포·삭제·외부 호출 전에만 목적·영향·되돌림을 보이고 확인받는다.
+    ja: 仮定を書いて進める。コミット・プッシュ・デプロイ・削除・外部呼び出しの前にだけ、目的・影響・戻し方を示して確認を取る。
+    zh: 写下假设后继续。仅在提交、推送、部署、删除或外部调用之前，说明目的、影响和回滚方式并取得确认。
+    es: Anota tu suposición y continúa. Solo antes de un commit, push, despliegue, borrado o llamada externa, muestra propósito, impacto y reversión y obtén confirmación.
+    fr: Noter son hypothèse et continuer. Seulement avant un commit, un push, un déploiement, une suppression ou un appel externe, montrer le but, l'impact et le retour arrière et obtenir une confirmation.
   applies_when:
   - en: Every session, every execution mode
     ko: 모든 세션, 모든 실행 모드

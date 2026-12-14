@@ -29,14 +29,14 @@ skill:
   - rec.process.confirm-before-state-change · rec.verify.evidence-not-impression · rec.data.soft-delete-only
   allowed_tools:
   - read
-  - bash(python3 -m kb security inventory|collect|match|grade|note|daily|grading|order|promote|assign|accept|close|patch plan)
+  - bash("$STRATA_PYTHON" "$STRATA_KIT/kb" security inventory|collect|match|grade|note|daily|grading|order|promote|assign|accept|close|patch plan)
   - write(inventory input files the person supplied, sources.yaml manual_links, grading.yaml through the command)
   validation:
   - every item acted on is in the note or the matches file of that day, with its link set source → record → match
   - no grade was changed by hand — thresholds only through `grading set`, which records who and when
   - an accepted risk has a reason and a term; a promoted advisory has an order file
   - no command was run on a server; measurements came from the person
-  - '`python3 -m kb security inventory --all` exits 0 after an inventory change'
+  - '`"$STRATA_PYTHON" "$STRATA_KIT/kb" security inventory --all` exits 0 after an inventory change'
   failure_modes:
   - 'the person pastes server output with secrets (compose environment, .env): keep only images and versions in the vault, say what was left out'
   - 'a target has no identifier and no notice place: list it as blind and ask for the notice place; do not guess a CVE match from the name'
@@ -58,8 +58,8 @@ Reading the note is the daily trigger. Also when something new must be watched (
 2. **Follow the link set before judging.** For each item you act on, open the record and the match in `security/matches/<day>.yaml`: which identifier matched, which range, which score and from which source (NVD, CNA, vendor), whether a value was filled from another source. Evidence: the record id and the match id.
 3. **Classify with the person.** Urgent items already have an order (the daily job made it, attributed to infra by default) — show the order and ask only about attribution (`assign`). For advisories ask: promote to an order (`promote <match> --by`), accept as a risk with reason and term (`accept ... --until --by`), or leave it in the note. Never decide alone. Evidence: the command output.
 4. **Give eyes to blind targets.** For each blind target ask the person for its notice place (a GitHub repository, a vendor page) and write it as a manual link in `security/sources.yaml`; for a repository without a lockfile, name the SBOM it needs. Evidence: the manual_links line.
-5. **Refresh the lists from measurements, never from the server.** When the person pastes `docker ps`, a compose file, `dpkg-query` output or OS versions, keep only images, versions and package names (strip environment, passwords, hashes), put the files where `security/registry.yaml` points, run `python3 -m kb security inventory --project <p> --env <e> --write` and show the difference. A server registered with kind `snapshot` needs no pasting: its read-only Quilt piece sends the reading (OS, packages, containers), the hub writes `<env>.snapshot.json` beside the inventory and the daily run rebuilds the list from it. There, read the difference and the blind lines (`packages`, `containers` — what the piece could not read, or rpm packages with no source) instead of asking the person for measurements; you still run nothing on the server. Evidence: the diff output.
-6. **Change a threshold only through the command.** `python3 -m kb security grading set --project <p> [--env <e>] epss_threshold <value> --by <person>` — the history line is the record. Evidence: the history entry.
+5. **Refresh the lists from measurements, never from the server.** When the person pastes `docker ps`, a compose file, `dpkg-query` output or OS versions, keep only images, versions and package names (strip environment, passwords, hashes), put the files where `security/registry.yaml` points, run `"$STRATA_PYTHON" "$STRATA_KIT/kb" security inventory --project <p> --env <e> --write` and show the difference. A server registered with kind `snapshot` needs no pasting: its read-only Quilt piece sends the reading (OS, packages, containers), the hub writes `<env>.snapshot.json` beside the inventory and the daily run rebuilds the list from it. There, read the difference and the blind lines (`packages`, `containers` — what the piece could not read, or rpm packages with no source) instead of asking the person for measurements; you still run nothing on the server. Evidence: the diff output.
+6. **Change a threshold only through the command.** `"$STRATA_PYTHON" "$STRATA_KIT/kb" security grading set --project <p> [--env <e>] epss_threshold <value> --by <person>` — the history line is the record. Evidence: the history entry.
 7. **Patch only under a condition that holds.** `patch plan <order>` names the condition (code level · no downtime · swap within minutes · recorded acceptance). `patch run` refuses without one; the person's acceptance must be recorded in the order before a run that needs it. Evidence: the plan and the execution record in the order.
 
 ## Rationalizations
@@ -84,6 +84,6 @@ Reading the note is the daily trigger. Also when something new must be watched (
 ## Verification
 
 - Every action names a line of the note or a match id of that day.
-- `python3 -m kb security inventory --all` exits 0 after list changes.
+- `"$STRATA_PYTHON" "$STRATA_KIT/kb" security inventory --all` exits 0 after list changes.
 - grading.yaml history grew by exactly the changes made; accepted-risks.yaml rows have reason, until and by.
 - No file under the server or the product's own flows was touched.

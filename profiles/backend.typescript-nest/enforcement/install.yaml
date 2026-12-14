@@ -1,0 +1,12 @@
+# What tools/install_checks.py installs for this profile (DEC-2026-12-10-05). Templates are in this folder.
+checks:
+  default: structcheck
+  choices:
+    structcheck:
+      title: a Python structure check run by one Jest test (no dependency to fetch; providers from the container, data owned by its domain, kit knows no domain)
+      needs: {}
+      defaults: {IGNORED_DIRS: "testkit", TEST_DIR: "test", ROOT_FROM_TEST: ".."}   # IGNORED_DIRS: comma list of folders under src left out (a shipped test kit, generated code)
+      files:
+        - {from: structcheck/nestcheck.py.template, to: "tools/strata/nestcheck.py"}
+        - {from: structcheck/strata-structure.spec.ts.template, to: "{{TEST_DIR}}/strata-structure.spec.ts"}
+      run: "python3 tools/strata/nestcheck.py .   (and npm test, which runs it)"

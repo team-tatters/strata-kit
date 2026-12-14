@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Structure check of a TypeScript source tree against the convention of the strata-kit profile backend.typescript-nest
+(profiles/backend.typescript-nest/convention.md). Installed by tools/install_checks.py, choice `structcheck`: Python 3
+and the standard library only, run by one Jest test so the project's own test run carries it.
+
+    python3 nestcheck.py <tree> [--json]
+
+Reads the .ts files under <tree>/src (not *.spec.ts, not *.d.ts, not the folders in IGNORED_DIRS) and reports:
+
+  not_injectable     in a Nest project, a provider file (repository, template, command or query service, service,
+                     coordinator, composite service, listener, task) with a class but no @Injectable()
+  built_by_hand      in a Nest project, `new <Provider>(` outside a module file: a provider is built by the
+                     container and obtained from it (constructor injection inside, NestFactory.createApplicationContext
+                     and context.get() at an entry point that hands parts to outside callers)
+  cross_domain_data  a file of one domain folder that imports the data/ folder of another domain
+  route_data         a controller that imports a data/ folder
+  kit_imports_app    a file under src/kit that imports a domain folder or src/platform
+
+Exit status: 0 with no violation, 1 with some, 2 on error. --json prints
+{"files": n, "nest": bool, "violations": [{"rule", "file", "detail"}], "by_rule": {...}}.
+"""
+import json
+import os
+import re
+import sys
+
+IGNORED_DIRS = tuple(p for p in "{{IGNORED_DIRS}}".split(",") if p)
+PROVIDER = re.compile(r"(\.repository|\.template|-command\.service|-query\.service|\.service|\.coordinator|"
+                      r"\.composite-service|\.listener|\.task)\.ts$")
+CLASS = re.compile(r"^\s*export\s+(?:default\s+)?(?:abstract\s+)?class\s+(\w+)", re.M)
+IMPORT = re.compile(r"""^\s*(?:import|export)\b[^'"]*?from\s+['"]([^'"]+)['"]""", re.M)
+SHARED = {"kit", "platform", "contract", "common", "shared", "testkit"}
+
+
+def is_nest(tree):
+    try:
+        with open(os.path.join(tree, "package.json"), encoding="utf-8") as f:
+            return '"@nestjs/core"' in f.read()
+    except OSError:
+        return False
+
+
+def sources(src):
+    for root, dirs, files in os.walk(src):
+        rel = os.path.relpath(root, src).replace(os.sep, "/")
+        dirs[:] = [d for d in dirs if d != "node_modules" and (rel == "." and d not in IGNORED_DIRS or rel != ".")]
+        for name in files:
+            if name.endswith(".ts") and not name.endswith((".spec.ts", ".d.ts")):
+                path = os.path.join(root, name)
+                yield os.path.relpath(path, src).replace(os.sep, "/"), path
+
+
+def resolve(rel, target):
+    """The src-relative path an import names, or None for a package."""
+    if not target.startswith("."):
+        return None
+    base = os.path.dirname(rel)
+    return os.path.normpath(os.path.join(base, target)).replace(os.sep, "/")
+
+
+def domain_of(rel):
+    top = rel.split("/", 1)[0]
+    return None if "/" not in rel or top in SHARED else top
+
+
+def check(tree):
+    src = os.path.join(tree, "src")
+    if not os.path.isdir(src):
+        raise SystemExit(f"nestcheck: no src folder in {tree}")
+    nest = is_nest(tree)
+    files = {rel: open(path, encoding="utf-8").read() for rel, path in sources(src)}
+    providers = set()
+    for rel, text in files.items():
+        if PROVIDER.search(rel):
+            providers.update(CLASS.findall(text))
+    out = []
+    for rel, text in sorted(files.items()):
+        name = rel.rsplit("/", 1)[-1]
+        if nest and PROVIDER.search(rel) and CLASS.search(text) and "@Injectable(" not in text:
+            out.append({"rule": "not_injectable", "file": rel, "detail": "a provider class needs @Injectable() and a place in its module's providers"})
+        if nest and not name.endswith(".module.ts"):
+            for cls in sorted(set(re.findall(r"\bnew\s+(\w+)\s*\(", text)) & providers):
+                out.append({"rule": "built_by_hand", "file": rel, "detail": f"new {cls}(...): let the container build it — inject it, or at an entry point "
+                            f"get it with NestFactory.createApplicationContext(<Module>) and context.get({cls})"})
+        dom = domain_of(rel)
+        for target in IMPORT.findall(text):
+            to = resolve(rel, target)
+            if to is None:
+                continue
+            parts = to.split("/")
+            if rel.startswith("kit/") and (domain_of(to) or parts[0] == "platform"):
+                out.append({"rule": "kit_imports_app", "file": rel, "detail": f"imports {target}: kit knows nothing of this application"})
+            if "data" in parts[1:]:
+                to_dom = domain_of(to)
+                if dom and to_dom and to_dom != dom:
+                    out.append({"rule": "cross_domain_data", "file": rel, "detail": f"imports {target}: another domain's data; use what its module exports"})
+                if name.endswith(".controller.ts"):
+                    out.append({"rule": "route_data", "file": rel, "detail": f"imports {target}: a controller calls one use case, never data"})
+    by_rule = {}
+    for v in out:
+        by_rule[v["rule"]] = by_rule.get(v["rule"], 0) + 1
+    return {"files": len(files), "nest": nest, "violations": out, "by_rule": by_rule}
+
+
+def main(argv):
+    args = [a for a in argv if not a.startswith("--")]
+    if len(args) != 1:
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        result = check(args[0])
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"nestcheck: {e}", file=sys.stderr)
+        return 2
+    if "--json" in argv:
+        print(json.dumps(result, indent=1))
+    else:
+        for v in result["violations"]:
+            print(f"{v['rule']}: {v['file']}: {v['detail']}")
+    return 1 if result["violations"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

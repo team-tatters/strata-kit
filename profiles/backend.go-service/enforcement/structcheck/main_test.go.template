@@ -1,0 +1,15 @@
+package main
+
+import "testing"
+
+// TestStructure runs the strata-kit structure check on this module, so `go test ./...` fails while a violation is
+// left. Installed by strata-kit tools/install_checks.py (profile backend.go-service, choice structcheck-rolefiles).
+func TestStructure(t *testing.T) {
+	vs, err := check("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range vs {
+		t.Errorf("%s %s: %s", v.Rule, v.File, v.Detail)
+	}
+}

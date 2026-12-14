@@ -14,7 +14,7 @@
 2. 목표, 범위(포함·제외), 인수 기준(각각 증명할 증거), 적용 카드에서 온 제약, 답할 사람이 적힌 미결 질문을 씁니다. 증거: 기획 문서의 절.
 3. 바라는 형상과 as-built 의 차이를 한 줄씩 적습니다. 증거: 차이 목록.
 4. 새 아키텍처 결정이 필요한 기준을 표시하고 여기서 결정하지 않습니다. 증거: 표시된 항목.
-5. 이 세션에서 새로 쓰거나 고친 기획 문서마다 구현 검토로 닫습니다. `implementation.status` 는 1·3단계에서 확인한 대로 적고(implemented, partial, diverged, not-implemented, superseded — unreviewed 로 두지 않음), `reviewed` 는 오늘 날짜, `spec` 은 기획을 실현하는 코드를 covers 로 가진 as-built 명세입니다. 그 코드를 맡은 명세가 없으면 `spec` 을 조용히 비우지 말고 차이 목록에 한 줄("<경로> 를 맡은 명세 없음")로 적습니다. 커버리지 게이트는 바뀐 코드에서 `spec` 을 거슬러 기획에 닿습니다. `spec` 이 없는 기획은 게이트에 보이지 않습니다. 증거: implementation 블록. 검토에서 기획과 구현이 어긋나면 판정 요청을 남기고(`python3 -m kb divergence add`, 게이트의 재대조 행은 `kb coverage-gate --divergence-inbox`) 사람에게 묻습니다. 판정을 스스로 고르지 않습니다(document-format 의 기획 작성 규칙, DEC-2026-10-31-35).
+5. 이 세션에서 새로 쓰거나 고친 기획 문서마다 구현 검토로 닫습니다. `implementation.status` 는 1·3단계에서 확인한 대로 적고(implemented, partial, diverged, not-implemented, superseded — unreviewed 로 두지 않음), `reviewed` 는 오늘 날짜, `spec` 은 기획을 실현하는 코드를 covers 로 가진 as-built 명세입니다. 그 코드를 맡은 명세가 없으면 `spec` 을 조용히 비우지 말고 차이 목록에 한 줄("<경로> 를 맡은 명세 없음")로 적습니다. 커버리지 게이트는 바뀐 코드에서 `spec` 을 거슬러 기획에 닿습니다. `spec` 이 없는 기획은 게이트에 보이지 않습니다. 증거: implementation 블록. 검토에서 기획과 구현이 어긋나면 판정 요청을 남기고(`"$STRATA_PYTHON" "$STRATA_KIT/kb" divergence add`, 게이트의 재대조 행은 `kb coverage-gate --divergence-inbox`) 사람에게 묻습니다. 판정을 스스로 고르지 않습니다(document-format 의 기획 작성 규칙, DEC-2026-10-31-35).
 
 ## 합리화
 

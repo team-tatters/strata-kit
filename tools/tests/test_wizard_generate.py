@@ -54,6 +54,50 @@ class GenerateKeepsHandwrittenTest(unittest.TestCase):
         self.assertNotIn("| old -->", (self.project / "AGENTS.md").read_text(encoding="utf-8"))
 
 
+
+class LocalStateIgnoredTest(unittest.TestCase):
+    """.strata/local/ (session state) must not show as untracked: the work domain keeps it out through
+    .git/info/exclude; a personal-domain repository gets it in .gitignore."""
+
+    def setUp(self):
+        import subprocess
+        self.tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self.tmp.name) / "demo"
+        (self.project / ".strata" / "kit").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(self.project)], check=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def gen(self, domain):
+        (self.project / ".strata" / "kit" / "proposal.yaml").write_text(yaml.safe_dump(proposal(domain=domain), allow_unicode=True), encoding="utf-8")
+        return wizard.generate(self.project, KIT, apply=True)
+
+    def ignored(self):
+        import subprocess
+        (self.project / ".strata" / "local").mkdir(exist_ok=True)
+        (self.project / ".strata" / "local" / "active.yaml").write_text("x: 1\n")
+        return subprocess.run(["git", "-C", str(self.project), "check-ignore", "-q", ".strata/local/active.yaml"]).returncode == 0
+
+    def test_personal_domain_adds_local_state_to_gitignore(self):
+        (self.project / ".gitignore").write_text("node_modules/\n")
+        out = self.gen("personal")
+        self.assertEqual((self.project / ".gitignore").read_text(), "node_modules/\n.strata/local/\n")
+        self.assertTrue(any(".gitignore" in l for l in out), out)
+        self.assertTrue(self.ignored())
+        self.gen("personal")                                                # idempotent
+        self.assertEqual((self.project / ".gitignore").read_text().count(".strata/local/"), 1)
+
+    def test_already_ignored_is_left_alone(self):
+        (self.project / ".gitignore").write_text(".strata/\n")
+        self.gen("personal")
+        self.assertEqual((self.project / ".gitignore").read_text(), ".strata/\n")
+
+    def test_work_domain_does_not_touch_gitignore(self):
+        self.gen("work")
+        self.assertFalse((self.project / ".gitignore").exists())
+        self.assertTrue(self.ignored())
+
 if __name__ == "__main__":
     unittest.main()
 

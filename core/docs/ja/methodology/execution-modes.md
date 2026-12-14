@@ -121,7 +121,7 @@ Worker タスクには、実行する**推論等級 (reasoning tier)** を明示
 | **standard** (標準) | 既存パターンの踏襲、単一レイヤーの CRUD、テスト、文書化 | 低 | REST Docs、QueryService の追加、KB 文書 |
 | **light** (軽量) | 文書検索、規則の参照、単純な要約 | 最低 | KB 検索、ハンドオフ要約 |
 
-> **等級→モデルの対応づけは Core ではなくツールアダプターの責任である。** (アダプターの例 — Claude: `deep→Opus`、`standard→Sonnet`、`light→Haiku`。この対応づけはアダプターの文脈であり、Core の規則ではない。)
+> **等級→モデルの対応づけは Core ではなくツールアダプターの責任である。** Claude アダプターの対応表は `tools/gen_claude_plugin.py` の `MODEL_TIERS` の一か所にある。プロジェクトのプロファイルマニフェスト(`.strata/profile.yaml`)に `model_tiers: on` を置くと(ウィザード `recommend --model-tiers on`)、ウィザードがその表と割り当て指針を CLAUDE.md に載せる。既定はオフ(DEC-2026-12-09-15)。この対応づけはアダプターの文脈であり、Core の規則ではない。
 
 ### モデル選択の判断ツリー
 

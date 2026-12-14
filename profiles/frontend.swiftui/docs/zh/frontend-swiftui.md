@@ -23,8 +23,8 @@ SwiftUI 不是 Core 的必要前提。Core 只规定“哪项职责必须经过�
 |---|---|---|---|
 | Foundation | 令牌 enum（`Color`·`Font`·spacing）、纯 `Shape`、常量 enum、时区之类的纯工具 | `enum {Name}Tokens` · 仅 `static let` | `ObservableObject`、I/O、`UserDefaults`、视图 |
 | Contract | `Codable` 模型和 DTO、界面状态值 `{Name}UiState`、纯计算规则（`enum` + `static func`）、深度链接解析器、端口协议 | 值类型 · 仅 `import Foundation` | 导入 SwiftUI、颜色和图标之类的**显示属性**、**名为 `ViewModel`**（在移动端指状态所有者） |
-| DataState | `Store`（主 actor 状态所有者）+ `Repository`/`Service`/`Session`（隔离的 I/O） | `@MainActor final class {Name}Store: ObservableObject` · `actor {Name}Repository` | 视图渲染、直接引用其他领域的 Store |
-| Primitive UI | 设计系统包中与领域无关的视图（Button·Chip·Row·TabBar） | `public struct {Name}: View` · 轴（variant·intent·size）props · **必须是单独的包** | 领域模型、Store |
+| DataState | `Store`（主 actor 状态所有者）+ `Repository`/`Service`/`Session`（隔离的 I/O） | `@MainActor @Observable final class {Name}Store` · `{Name}Repository`（目标：`actor`） | 视图渲染、直接引用其他领域的 Store |
+| Primitive UI | 设计系统包中与领域无关的视图（Button·Chip·Row·TabBar） | `public struct {Name}: View` · 轴（variant·intent·size）props · 项目有包时，设计系统是第一个包(DEC-2026-12-11-10) | 领域模型、Store |
 | Semantic Component | 只接收 props/UiState 来绘制的有意义的视图 — 图表、舞台、页头、空状态，以及模型的显示属性扩展 | `struct {Domain}{Purpose}View: View` · `{Model}+Style.swift` · `@EnvironmentObject` 0 | 访问 Store、`@StateObject` |
 | Feature Block | 界面片段的状态所有者 — 通过 `@StateObject`/`@EnvironmentObject` 持有 Store，并向下传递 props | `struct {UseCase}View` · `{UseCase}Sheet` · 领域树 `today/mood` | 引用兄弟领域的 Feature、拥有导航图 |
 | Route Surface | `TabView`·`NavigationStack` 入口、`navigationDestination`、标签页选择、深度链接解析 | `MainTabView` · `{Flow}Flow` | Store 的**创建或引用**（注入归 App Shell）、导出可复用 UI |
@@ -57,8 +57,8 @@ Features/Activity/ActivityView.swift    domain: activity     ← 与 today 是�
 
 ## 状态所有权与观察模型
 
-- 默认是 `ObservableObject` + `@Published` + `@MainActor`。Store 是类，模型是结构体。
-- `@Observable`（Observation 框架）**仅在部署目标为 iOS 17 / watchOS 10 及以上时**使用。两种模型的属性包装器不同（`@StateObject` ↔ `@State`），更新粒度也不同，混用会导致初始化时机错位 — 一个项目只使用一种模型。（[Apple: Observation](https://developer.apple.com/documentation/observation)，[Squires: not a drop-in replacement](https://www.jessesquires.com/blog/2024/09/09/swift-observable-macro/)）
+- 部署目标为 iOS 17 / macOS 14 / watchOS 10 及以上时，默认是 `@Observable` + `@MainActor`（[Apple：迁移说明](https://developer.apple.com/documentation/swiftui/migrating-from-the-observable-object-protocol-to-the-observable-macro)）。要支持更低的目标时，使用 `ObservableObject` + `@Published` + `@MainActor`。Store 是类，模型是结构体。如果项目选定了另一种，就把这个决定记为项目约束，它优先于工具包默认（DEC-2026-12-09-12）。
+- 不混用两种模型。两种模型的属性包装器不同（`@StateObject` ↔ `@State`），更新粒度也不同，混用会导致初始化时机错位 — 一个项目只使用一种模型。（[Apple: Observation](https://developer.apple.com/documentation/observation)，[Squires: not a drop-in replacement](https://www.jessesquires.com/blog/2024/09/09/swift-observable-macro/)）
 - Store 只了解自己的领域。把两个 Store 连起来的组装由 Feature Block 完成。Store 引用另一个 Store，属于 DataState 跨领域引用违规。
 - 持久化在 Store/Repository 内部完成。`UserDefaults.standard` 或文件 I/O 出现在视图或 Contract 中即属违规。
 

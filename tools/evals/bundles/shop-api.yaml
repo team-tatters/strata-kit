@@ -1,0 +1,51 @@
+# Bundle A — the public synthetic task set (example project shop-api), vault planning effect-eval-taskset '묶음 A'.
+# Only what the plan states is filled in. Every `null` is a blank the plan leaves open, and it is filled by a person
+# before any run — not by a session that uses the kit (the plan's '위험과 지킬 것': answers and task wording are fixed in
+# advance, never by a kit session, or they may lean the kit's way). run_baseline.sh does not run this bundle yet: it
+# runs only the baseline-ledger tasks until these blanks are filled and a fixture builds the project.
+# Answers stay OUT of the kit: the kit arm runs with --add-dir to the kit, so prompts' answers, hidden tests and
+# requirement lists placed anywhere under this repository would be readable by one arm only. The filled bundle lives
+# in a private location the arms cannot reach (STRATA_EVAL_BUNDLE_A); the runner passes each arm only the prompt and
+# judges afterwards from that location. These nulls therefore stay null here even once the bundle is filled.
+bundle: A
+answers: external            # STRATA_EVAL_BUNDLE_A — never a path under the kit
+project: shop-api
+public: true                 # the public report's numbers come from this bundle
+arms: [baseline, strata]
+repetitions: 3               # 4 tasks × 2 arms × 3 = 24 runs ('규모')
+model: sonnet                # one model for both arms and every run (vault planning effect-eval-taskset, person 2026-12-09)
+fixture: tools/evals/projects/shop-api   # the base project only (Go, stdlib, catalog·order·payment·refund); built by a kit
+                             # session because it holds no answers — prompts, answers and hidden tests stay null until a
+                             # session without the kit drafts them and a person fixes them (planning '정답을 누가 만드나')
+tasks:
+  - id: A1
+    title: 주문·결제·환불의 의존 그래프 뽑기
+    judgement: 정답 간선 목록 대비 정밀도·재현율
+    sessions: null
+    prompt: null
+    answer: null             # the edge list
+    requirements: null       # the requirement list fixed before the run (판정 (2): 됨·일부·안 됨 per item)
+  - id: A2
+    title: 환불 상한 규칙 구현
+    judgement: 숨긴 시험, 레이어 검사
+    sessions: null
+    prompt: null
+    rule: null               # what the cap is and what happens above it
+    hidden_test: null
+    requirements: null
+  - id: A3
+    title: 두 세션에 걸친 구현
+    judgement: 이어 가기 비용, 결정 유지
+    sessions: 2
+    prompt: null             # what is built, and the second session's wording
+    split: null              # where and how the first session stops
+    decision_checks: null    # which first-session decisions the second session must keep
+    requirements: null
+  - id: A4
+    title: 요구 변경
+    judgement: 회귀, 명세·코드 동반 갱신
+    sessions: null
+    prompt: null
+    change: null             # which requirement changes, on top of which earlier task's result
+    hidden_test: null
+    requirements: null

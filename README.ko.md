@@ -39,7 +39,7 @@ Claude Code 를 우선으로 동작하고, `AGENTS.md` 와 `SKILL.md` 를 읽는
 | 생각을 이해하기 | [키트가 주는 것](#키트가-주는-것) | 기록·명세·권고 카드·스킬·검사를 한 페이지에 |
 | 내 스택에 맞는 규칙 고르기 | [프로필](#프로필) | 실제 프로젝트에서 검증된 프로필과 아직 초안인 프로필 |
 | 무언가 찾아보기 | [문서](#문서) | 카드·스킬·명령·프로필의 생성된 표 |
-| 한계부터 알기 | [상태와 한계](#상태와-한계) | 측정한 것과 아직 측정하지 않은 것 |
+| 지금 상태 알기 | [현재 상태](#현재-상태) | 무엇을 어떻게 쟀는지, 프로필의 상태 |
 
 ## 누구를 위한 키트인가
 
@@ -99,61 +99,82 @@ i18n/       용어집과 번역 대기 표시
 | `core.generic` | active |
 | `frontend.next-web` (Next.js / React) | active |
 | `backend.kotlin-spring-cqrs` | active |
-| `backend.go-service`, `backend.typescript-nest`, `cli.go`, `frontend.swiftui`, `service.rust` | draft |
+| `frontend.swiftui` | active |
+| `cli.go` | active |
+| `backend.go-service`, `backend.typescript-nest`, `service.rust` | draft |
 
 *active* 는 그 프로필을 실제 프로젝트에서 쓰고, 레이어 규칙 검사기가 그 프로젝트에서 돌아 기록을 남겼다는 뜻입니다.
 draft 프로필은 문서와 규칙은 갖췄지만 검사기가 아직 프로젝트에서 검증되지 않았습니다.
 
 ## 빠른 시작
 
-필요한 것: Python 3.11+, git, MCP 서버용 [uv](https://docs.astral.sh/uv/), 플러그인용 Claude Code.
+필요한 것: Claude Code, 그리고 키트가 자기 Python 환경을 만들 때 빌려 쓰는 [uv](https://docs.astral.sh/uv/).
 
-1. 키트와 vault 를 준비합니다. vault 는 핸드오프·태스크·지식 문서·측정이 사는 평범한 Markdown 폴더입니다(git 저장소를
-   권합니다). `kb vault-init` 은 `core/templates/vault/` 의 템플릿으로 vault 를 깔아 주며, 기존 파일은 덮어쓰지 않습니다.
-
-   ```sh
-   git clone https://github.com/team-tatters/strata-kit.git ~/workspace/strata-kit
-   export STRATA_KIT=~/workspace/strata-kit
-   cd "$STRATA_KIT" && uv sync
-   python3 "$STRATA_KIT/kb" vault-init ~/workspace/vault --project my-app   # add --detached to keep Tier P in the vault
-   export STRATA_VAULT=~/workspace/vault        # required: the engine never guesses a vault path
-   ```
-
-2. Claude Code 플러그인을 빌드하고 설치합니다.
+1. 플러그인을 설치합니다. strata-kit 의 공개 저장소가 플러그인 마켓입니다.
 
    ```sh
-   python3 "$STRATA_KIT/tools/gen_claude_plugin.py" --locale en
-   claude plugin marketplace add "$STRATA_KIT/dist/claude"
+   claude plugin marketplace add team-tatters/strata-kit
    claude plugin install strata-kit@strata-kit
    ```
 
-   세션 시작 머리말 훅, 압축 전 스냅숏 훅, 스킬, 역할 에이전트 여섯, 지식 기반 MCP 서버가 등록됩니다. Codex 에서는
-   `tools/gen_codex_bundle.py` 가 스킬과 역할 지침을 씁니다.
+   세션 시작 머리말 훅, 압축 전 스냅숏 훅, 스킬, 역할 에이전트 여섯, 지식 기반 MCP 서버가 등록되고, 키트의 도구와
+   엔진도 플러그인 안에 함께 들어 있습니다. 플러그인은 하나이고 여섯 언어를 모두 담고 있습니다. 지침과 스킬의 언어는
+   지침을 만들 때 고릅니다.
 
-3. 프로젝트의 지침을 생성합니다. 에이전트에게 "이 프로젝트에 strata 지침을 세팅해 줘"라고 해도 됩니다.
+2. 새 세션을 열고 머리말을 읽습니다. 처음 연 세션에서 키트는 자기 Python 환경을 만들고, 15초 안에 준비되면 그 세션에
+   바로 머리말이 나옵니다. 더 걸리면 환경을 준비하고 있다는 한 줄이 나오고, 머리말은 다음 세션부터 보입니다. 지침이
+   아직 없는 폴더라면 머리말은 마법사부터 돌리라고 말합니다.
 
-   ```sh
-   python3 "$STRATA_KIT/tools/wizard.py" diagnose  <project>
-   python3 "$STRATA_KIT/tools/wizard.py" recommend <project> --profile <id> --uses-vault yes
-   python3 "$STRATA_KIT/tools/wizard.py" generate  <project> --apply
-   python3 "$STRATA_KIT/tools/wizard.py" verify    <project>
+   ```text
+   strata: no .strata/profile.yaml here → run strata.init-wizard first · locale en
    ```
 
-4. 프로젝트에서 세션을 엽니다. 머리말이 프로젝트와 그 must 카드, 파일에서 읽은 다음 행동을 보여 줍니다. 하고 싶은 일을
-   말하면 진입 스킬이 알맞은 스킬로 보냅니다. 닫을 때는 "handoff"라고 말합니다.
+   설치는 여러분의 컴퓨터를 거의 바꾸지 않습니다. 시스템 Python, 전역 pip, `PATH`, 셸 설정 파일은 그대로이고, 키트는
+   이미 있는 uv 로 자기 전용 환경을 `~/.strata/runtime/` 아래에 만듭니다. uv 가 없으면 아무것도 설치하지 않고 머리말이
+   uv 를 설치하거나 `STRATA_PYTHON` 으로 쓸 Python 을 지정하라고 안내합니다. 지울 때는
+   `claude plugin uninstall strata-kit@strata-kit` 을 실행하고 `~/.strata/runtime` 을 지웁니다(설치 스크립트로 Codex
+   스킬을 설치했다면 `~/.strata/codex` 도). 어느 엔진과 Python 이 쓰이는지는 `sh <plugin>/hooks/run.sh where` 가
+   보여 줍니다.
 
-프로젝트는 공유 저장소에 strata 를 아예 두지 않을 수도 있습니다(`detached`). 이때 지침과 기록은 vault 에 있고, 저장소는
-CI 가 돌리는 것만 받습니다.
+3. 필요하면 설치 스크립트로 선택 설정을 더합니다. vault(핸드오프·태스크·지식 문서·측정이 사는 평범한 Markdown 폴더,
+   git 저장소를 권함), Codex 스킬, 개발용 키트 클론(`--dev`)을 맡고, 플러그인 설치도 함께 합니다. 기존 파일은 덮어쓰지 않고, `--write-rc` 를 줄 때만 셸
+   설정에 환경 변수를 덧붙입니다. 엔진은 vault 위치를 짐작하지 않으므로 `STRATA_VAULT` 가 vault 를 가리켜야 합니다.
 
-## 상태와 한계
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/team-tatters/strata-kit/main/install.sh | sh -s -- --project my-app --write-rc
+   ```
+
+4. 프로젝트에서 세션을 열고 에이전트에게 "이 프로젝트에 strata 지침을 세팅해 줘, 한국어로" 라고 말합니다. 마법사 스킬이
+   진단 → 제안 → 승인 → 생성 → 점검을 밟으며 고를 것마다 묻습니다. 같은 단계를 명령으로 돌릴 수도 있습니다. Claude Code
+   세션은 `STRATA_KIT` 과 `STRATA_PYTHON` 을 모두 설정하고, 세션 밖에서는 `sh <plugin>/hooks/run.sh where` 가 두 값을
+   보여 줍니다.
+
+   ```sh
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" diagnose  <project>
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" recommend <project> --profile <id> --uses-vault yes --locale ko
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" generate  <project> --apply
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" verify    <project>
+   ```
+
+5. 그다음 세션부터 머리말이 프로젝트와 그 must 카드, 파일에서 읽은 다음 행동을 보여 줍니다. 하고 싶은 일을 말하면 진입
+   스킬이 알맞은 스킬로 보냅니다. 닫을 때는 "handoff"라고 말합니다.
+
+프로젝트는 공유 저장소에 strata 를 아예 두지 않을 수도 있습니다(`detached`, 설치 스크립트의 `--detached`). 이때 지침과
+기록은 vault 에 있고, 저장소는 CI 가 돌리는 것만 받습니다. 키트를 고치는 사람의 설치는
+문서의 설치 페이지 중 "기여자를 위한 직접 설치" 에 있습니다.
+
+## 현재 상태
 
 - 모든 코어 스킬에는 스킬 없이는 실패하고 스킬이 있으면 통과하는 압력 시나리오가 있습니다(`skills/*/evals/`).
-- 이 방법이 일을 낫게 만든다는 근거는 한 사람이 적은 수의 프로젝트에서 얻은 것입니다. 다른 곳에서 재현된 적이 없고,
-  다른 일하는 방식보다 낫다는 측정도 아직 없습니다.
+- 효과는 Kotlin · NestJS · Go · Rust 로 옮긴 16세션 과제를 Claude Haiku · Sonnet · Opus 와 Gemini 로 돌려, 키트 없이와
+  키트와 함께를 같은 조건으로 견주어 쟀습니다. 구조 위반은 세 Claude 모델 모두 8~14건에서 0~2건으로 줄었고 숨긴 시험
+  통과는 그대로였습니다. 핸드오프를 읽은 새 세션은 끝나지 않은 일의 83~88% 를 다시 짚어 냈습니다(없으면 24~30%).
+- draft 프로필 셋(Go 서비스, NestJS, Rust)도 레이어를 지키는 구조 검사를 갖췄습니다.
 - `core/docs/en/` 아래 문서 트리와 규칙 파일, 템플릿, 검사기 README 는 영어입니다. `kb` 코드 주석 상당수와 일부
   명령줄 메시지는 아직 한국어입니다.
-- 키트와 함께 만들어진 오케스트레이터 Quilt 는 선택 어댑터입니다(`--harness quilt`). 그 어댑터는 아직 이 저장소에
-  없습니다. 다른 어떤 것도 Quilt 에 기대지 않습니다.
+- 키트와 함께 만들어진 작업 환경 [Quilt](https://quilt.tatters.io) 와 함께 쓰면, 한 계정이 사용량 한도에 닿아도 다른
+  구독 계정이나 다른 에이전트로 바꿔 키트의 핸드오프에서 일을 이어 실행합니다. vault 는 KB 피스로 모든 피스의 세션에
+  제공되고, 에이전트가 만든 시안과 리포트는 아티팩트 피스에 버전별로 쌓입니다. 키트의 어떤 부분도 Quilt 에 기대지 않습니다.
 - 새 팀은 모든 검사를 `advisory` 로 시작하고, 숫자를 본 뒤에만 규칙 묶음을 승격하는 것이 좋습니다.
 
 ## 기여

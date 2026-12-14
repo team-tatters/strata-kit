@@ -14,7 +14,7 @@
 2. 目標、スコープ(範囲内と範囲外)、受け入れ基準(それぞれ、それを証明する証拠付き)、該当するカードからの制約、それぞれに答える人を明記した未解決の質問を書きます。証拠: 企画ドキュメントのセクション。
 3. 目標と as-built の差異を、一行ずつ列挙します。証拠: 差異の一覧。
 4. 新たなアーキテクチャ上の決定を必要とする基準があれば印を付けます。ここでは決めません。証拠: 印を付けた項目。
-5. このセッションで新しく書いた、または変更した企画ドキュメントごとに、実装レビューで締めくくります。`implementation.status` は手順1と3で確かめた結果を書き(implemented、partial、diverged、not-implemented、superseded のいずれか。unreviewed のままにしない)、`reviewed` は今日の日付、`spec` には企画を実現するコードを covers に持つ as-built 仕様を書きます。そのコードを受け持つ仕様がないときは、`spec` を黙って空けず、差異の一覧に一行(「<パス> を受け持つ仕様なし」)で書きます。カバレッジゲートは変更されたコードから `spec` をたどって企画に届きます。`spec` のない企画はゲートから見えません。証拠: implementation ブロック。 レビューで企画と実装が食い違ったら判定依頼を残し（`python3 -m kb divergence add`、ゲートの再照合行は `kb coverage-gate --divergence-inbox`）、人に尋ねます。判定を自分で選びません（document-format の企画作成規則、DEC-2026-10-31-35）。
+5. このセッションで新しく書いた、または変更した企画ドキュメントごとに、実装レビューで締めくくります。`implementation.status` は手順1と3で確かめた結果を書き(implemented、partial、diverged、not-implemented、superseded のいずれか。unreviewed のままにしない)、`reviewed` は今日の日付、`spec` には企画を実現するコードを covers に持つ as-built 仕様を書きます。そのコードを受け持つ仕様がないときは、`spec` を黙って空けず、差異の一覧に一行(「<パス> を受け持つ仕様なし」)で書きます。カバレッジゲートは変更されたコードから `spec` をたどって企画に届きます。`spec` のない企画はゲートから見えません。証拠: implementation ブロック。 レビューで企画と実装が食い違ったら判定依頼を残し（`"$STRATA_PYTHON" "$STRATA_KIT/kb" divergence add`、ゲートの再照合行は `kb coverage-gate --divergence-inbox`）、人に尋ねます。判定を自分で選びません（document-format の企画作成規則、DEC-2026-10-31-35）。
 
 ## 言い訳と反論
 

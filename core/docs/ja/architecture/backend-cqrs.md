@@ -13,14 +13,16 @@
 
 ## レイヤー
 
+レイヤー ID(`L1_Component` など)はツールが読む識別子なのでそのまま残し、人が読む名前は「依存なし部品レイヤー (L1)」のようにフルネームと略称を併記する(DEC-2026-12-09-10)。L の後の数字は高さであり、LM は二つのレイヤーの間で、すぐ上のレイヤーを助ける中間レイヤーである。
+
 | レイヤー | 役割 | 参照可能 | 同一レイヤー内の参照 |
 |---|---|---|---|
-| L1 Component | フレームワークに依存しない純粋関数・定数・型。共通・ドメイン・ユーティリティ | なし | 許可(共通ユーティリティ) |
-| LM1 Inherite | L2 に注入される共通基盤 — 監査フィールドの Base Entity、DB・キャッシュ接続設定、共通 Repository インターフェース、トランザクション基盤 | L1 | 許可 |
-| L2 DataLayer | ドメイン別のデータアクセス。**下の段** Repository・DSL Template、**上の段** CommandService・QueryService | L1, LM1 | 下の段は上の段を知らない。同じ段どうしは禁止 |
-| LM2 Coordinate | 同じドメイン関心事の L2 の組み合わせをまとめた、再利用可能なビジネスフロー | L2 | 禁止 |
-| L3 Composite | ユースケース一つ。CompositeService・Listener(イベント)・Task(スケジュール) | LM2, L2 | 禁止 |
-| Route Controller | HTTP の受信・検証・認証コンテキストの注入・レスポンス変換・エラーのマッピング | L3 | 許可(共通ミドルウェア) |
+| 依存なし部品レイヤー (L1) | フレームワークに依存しない純粋関数・定数・型、トランザクションポートとドメイン契約の型 | なし | 許可(共通ユーティリティ) |
+| 共通基盤レイヤー (LM1) | L2 に注入される共通基盤 — 監査フィールドの Base Entity、DB・キャッシュ接続設定、共通 Repository インターフェース、トランザクションポートの実装 | L1 | 許可 |
+| データアクセスレイヤー (L2) | ドメイン別のデータアクセス。単純な制御だけを行い、トランザクションは開かない。**下の段** Repository・DSL Template、**上の段** CommandService・QueryService | L1, LM1 | 下の段は上の段を知らない。同じ段どうしは禁止 |
+| ドメイン調整レイヤー (LM2) | 同じドメイン関心事の L2 の組み合わせをまとめた、再利用可能なビジネスフロー | L2 | 禁止 |
+| ユースケース組み立てレイヤー (L3) | ユースケース一つ — まとめ、計算し、レスポンスの形に整え、トランザクションを開く。CompositeService・Listener(イベント)・Task(スケジュール) | LM2, L2 | 禁止 |
+| リクエスト入口レイヤー (Route) | HTTP の受信・検証・認証コンテキストの注入・レスポンス変換・エラーのマッピング | L3 | 許可(共通ミドルウェア) |
 
 ### L1 Component
 
@@ -35,9 +37,11 @@ L2 が継承または注入を受ける基盤である。Base Entity(createdAt�
 | 段 | 要素 | ルール |
 |---|---|---|
 | 下の段 — データアクセス | `Repository`(ORM・ODM インターフェースの実装)、`Template`(DSL ベースの複雑なクエリ) | 上の段を参照しない。Repository ↔ Template どうしも参照しない |
-| 上の段 — サービス | `CommandService`(作成・更新・削除、トランザクション)、`QueryService`(読み取り専用) | 下の段を使う。サービス ↔ サービスの参照は禁止 |
+| 上の段 — サービス | `CommandService`(作成・更新・削除、外側で開かれたトランザクションの中で実行)、`QueryService`(読み取り専用) | 下の段を使う。サービス ↔ サービスの参照は禁止 |
 
 - 一つの関数は一つのエンティティだけを扱う。複数のエンティティを組み合わせる仕事は LM2・L3 の責務である。
+- L2 は単純なデータ制御だけを行う。CommandService はトランザクションを自分では開かず、L3(または LM2)が開いたトランザクションの中で実行され、トランザクションが必要であることだけを示す(Spring の `MANDATORY`、トランザクションに結び付いた Go の `*db.Queries`、Rust の `&mut Transaction` 引数)。リポジトリはトランザクションやセッションを受け取るだけで、コミットしない(DEC-2026-12-09-11)。
+- 永続エンティティは入口(コントローラ・ルート)まで届かせない。入口が受け取るものと返すものはそのために定義した型であり、変換は応答が入口に届く前に終える。ドメインの外からは上の段だけが見え、下の段は言語の可視性で隠す。
 - クエリ側は複数のテーブルを結合して DTO をそのまま返してよい。読み取りモデルはドメインモデルを経由しなくてもよい。
 
 ### LM2 Coordinate
@@ -46,9 +50,12 @@ L2 が継承または注入を受ける基盤である。Base Entity(createdAt�
 
 ### L3 Composite
 
-一つのユースケースを実行する。
+一つのユースケースを実行する。することは三つある — 複数の L2・LM2 の呼び出しを **まとめ**、注入のない純粋なオブジェクトを呼んで値を **計算し**、結果をユースケースのレスポンスの形に **整える**(DEC-2026-12-09-11)。
 
-- `{Domain}CommandCompositeService` · `{Domain}QueryCompositeService` — 振る舞いを明示する必要があれば `{Domain}{Action}CompositeService`(例: `EmissionManageCompositeService`)
+- **トランザクションは L3 が開く。** エンティティ一つでも、一度に保存しなければならない複数のエンティティでも、L3 がトランザクションポートを通して開く。ポートはフレームワークの型を持たない小さなインターフェースで、L3 自身か L1 に置き、実装は LM1 に置いて入口で組み立てる。そのため L3 が LM1 を直接参照する必要はない。
+- **他のドメインには契約だけを通して。** 他のドメインの L3・L2 を呼ばない。供給側のドメインが公開した契約(ファサード、照会 API、イベント)か、利用側が持つポートを通してだけ届き、契約の型は L1 の高さに置く。契約をどちらが所有するかは言語バインディングが決める。
+
+- `{Domain}CommandCompositeService` · `{Domain}QueryCompositeService` — 振る舞いを明示する必要があれば `{Domain}{Action}CompositeService`(例: `PaymentRefundCompositeService`)
 - `{Domain}Listener` — イベント駆動のバックグラウンド処理
 - `{Domain}Task` — スケジュール駆動のバックグラウンド処理
 
@@ -121,23 +128,36 @@ ES-CQRS は L2 の書き込み側を ES Track に置き換える。コマンド�
 
 インフラの水準は段階的に選ぶ: PG だけを使う inline projection(追加コストなし、即時の一貫性) → PG outbox + プロセス内 worker → メッセージブローカー → サービス別 EventStore + ブローカー。
 
+## 言語共通の原則
+
+レイヤーとは別に、どの言語でも守る原則がルールファイルの `principles` にある(DEC-2026-12-09-11)。言語ごとにそれをどう表すかはプロファイルの文書が決める。
+
+- ポートは利用側が必要な分だけ小さく定義し、一つの入口が実装を組み立てる。
+- インターフェース・トレイトは実装を差し替える境界でだけ作る。コードをまとめるために作らない。
+- 名前や文字列で依存を探さない(Bean 名による取得、サービスロケーター)。静的検査が型の参照を見られない。
+- ドメインのパッケージ・モジュールどうしで直接 import しない。他のドメインには契約で届く。
+- モジュール間の循環は設計のシグナルである。イベントで断つか、共通の関心事を LM2 に上げる。
+- テストは本番コードが使えないアダプターや代役を使ってよい。境界検査は既定でテストを除き、そのことを明示する。
+
+CQRS の形ではないコマンドラインツールとデーモンは、同じ考え方を **エントリポイント → コア → アダプター** に移した `cli` レイヤーのまとまりを使う。アダプターは外部との単純な制御、コアは仕事をまとめる場所であり、一つのエントリポイントが実装を選んで組み立てる(プロファイル `cli.go`)。
+
 ## 言語別の射影
 
-同じレイヤーの意味を、各言語で支持されている構造に移す。共通の原則は三つである — **デプロイ・モジュール単位が先** に来て(機能・ドメイン別のモジュール)、レイヤーはその中で **役割(ファイル・型・接尾辞)** として現れ、境界は **その言語のコンパイラ・パッケージシステム・リンター** が止める。
+同じレイヤーの意味を、各言語で支持されている構造に移す。共通の原則は三つである — レイヤーの配置は **その言語のどのプロジェクトにもある器**(パッケージセグメント、パッケージパス、モジュールパス、フォルダとファイルの接尾辞)で述べ、**より強い器**(Gradle モジュール、Cargo ワークスペース、Nest モジュール)は、あればコンパイラやコンテナが方向を守るものとしてその上に載せ(ないからといって配置を飛ばさない)、境界は **その言語のコンパイラ・パッケージシステム・リンター** が止める(DEC-2026-12-11-09)。
 
-| 言語 | 代表的なスタック | モジュール単位 | レイヤーの表現 | 境界の強制 | 文書 |
+| 言語 | 代表的なスタック | レイヤーの表現 (どのプロジェクトにも) | その上の強い器 (あるとき) | 境界の強制 | 文書 |
 |---|---|---|---|---|---|
-| Kotlin·Java | Spring Boot · Spring Data JPA · jOOQ | Gradle モジュール(entity・service) | パッケージ + 接尾辞(CommandService・CompositeService) | ArchUnit(このルール YAML を実行時に読む)、Kotlin `internal` | `profiles/backend.kotlin-spring-cqrs/docs/ja/backend-kotlin-spring.md` |
-| Go | 標準 `net/http`(1.22 ルーティング) · `pgx` · `sqlc` | 機能パッケージ(`internal/<domain>/`) | パッケージ内の役割ファイル(`command.go`・`query.go`・`store.go`・`http.go`) | 循環 import 禁止(コンパイラ)、`internal/`、`depguard`・`go-arch-lint` | `profiles/backend.go-service/docs/ja/backend-go.md` |
-| Rust | `axum` · `tokio` · `sqlx` | Cargo ワークスペースのクレート | クレート(domain・app・infra・api)とモジュール、`pub(crate)` | `Cargo.toml` の依存方向(コンパイル時)、可視性 | `profiles/service.rust/docs/ja/backend-rust-layers.md` |
-| TypeScript | NestJS · (Prisma または TypeORM) | Nest モジュール(ドメイン別) | provider 接尾辞とモジュールの `exports` | Nest DI(エクスポートしていない provider は注入不可)、`dependency-cruiser` | `profiles/backend.typescript-nest/docs/ja/backend-nest.md` |
+| Kotlin·Java | Spring Boot · Spring Data JPA · jOOQ | パッケージセグメント + 接尾辞(CommandService・CompositeService) | Gradle モジュール — ドメインごとに `:data:<domain>`、デプロイ単位ごとに `:service:<app>` | ArchUnit(このルール YAML を実行時に読む)、モジュールがあればコンパイラと Kotlin `internal` | `profiles/backend.kotlin-spring-cqrs/docs/ja/backend-kotlin-spring.md` |
+| Go | 標準 `net/http`(1.22 ルーティング) · `pgx` · `sqlc` | `internal/` の下のレイヤーディレクトリ(`kit`・`platform`・`dataservice`・`coordinate`・`usecase`・`handler`)と、関心事ごとにパッケージ 1 つ | 別にはない — パッケージがすでにコンパイル境界である | 循環 import 禁止(コンパイラ)、`internal/`、小文字の識別子、`depguard` | `profiles/backend.go-service/docs/ja/backend-go.md` |
+| Rust | `axum` · `tokio` · `sqlx` | モジュールパス(kit・domain・infra・app・api) — 単一クレートの最上位モジュール、`pub(crate)` | Cargo ワークスペースの同じ名前のクレート | ワークスペースなら `Cargo.toml` の依存方向(コンパイル時)、単一クレートなら可視性と `use` 行の確認 | `profiles/service.rust/docs/ja/backend-rust-layers.md` |
+| TypeScript | NestJS · (Prisma または TypeORM) | `src/<domain>/` の下のフォルダ(`data/`・`coordinate/`)とファイルの接尾辞 | Nest モジュール(ドメイン別)と `exports` — 部品はコンテナから受け取る | Nest DI(エクスポートしていない provider は注入不可)、`dependency-cruiser` | `profiles/backend.typescript-nest/docs/ja/backend-nest.md` |
 
 機械可読ルール(`core/rules/layer-rules.yaml`)の `language_patterns` は kotlin・go・rust・typescript の四つの射影を持ち、L2 は `tiers`(lower・upper)で二つの段を宣言する(オーダー 2026.10.29-07 task-04、相互検証 2026-10-29)。現在、強制ツールが読むのは kotlin 射影(ArchUnit テンプレート)とレイヤー水準の `can_reference`・`cross_reference` だけなので、`tiers` と同じドメイン内の同じ段の参照禁止はまだ宣言である — 強制は別の変更で、実測の後に入れる。
 
 ## 決定前の拡張 (分析段階)
 
-2026-10-29 の分析で出た次の三つは、まだ決定ではない。決定されたらこの文書と射影文書に反映する。
+2026-10-29 の分析で出た三つのうち、一つ目は決定され、残りの二つはまだ決定ではない。
 
-- **モジュールの公開契約** — 他のモジュールは契約(インターフェース・専用型・イベント)だけを見る。現在は利用側にあるリモート呼び出しインターフェースを提供側へ移し、伝送方式から切り離すこと。
+- **モジュールの公開契約** — 決定済み(DEC-2026-12-09-11): 他のドメインは契約(インターフェース・専用型・イベント)だけを見る(上の L3 の節)。リモート呼び出しインターフェースを提供側へ移し、伝送方式から切り離すかどうかは言語バインディングで決める。
 - **書き込み単位をアグリゲートに** — L2 の書き込み側を「エンティティ一つ」から「アグリゲート一つ」に変え、エンティティ単位の書き込みはモジュールの可視性で隠す。上の L2 二段と合わせて扱う。
 - **マイグレーション履歴のモジュール所有** — スキーマと履歴テーブルをモジュールが所有し、モジュール間の DB 依存は公開ビューだけを通す。

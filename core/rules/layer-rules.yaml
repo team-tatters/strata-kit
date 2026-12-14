@@ -12,6 +12,15 @@
 version: "1.1"
 methodology: "strata"
 
+# Layer names for people (2026-12-09):
+#   The layer keys (L1_Component, LM1_Inherite, ...) are identifiers that hooks, ArchUnit templates, checkers and project
+#   layer maps read -- they do not change. Where a layer is known by a short code, `abbrev` is that code and
+#   `display_name` is the name people read, in the six kit locales. Documents write a layer as
+#   "<display_name> (<abbrev>)" on first mention -- e.g. "No-Dependency Component Layer (L1)" -- and may use the
+#   abbreviation alone after that. An "M" layer (LM1, LM2; level x.5) sits between two numbered layers: it serves the
+#   layer above it and is not a step of its own. Layers whose key is already a name (Foundation, Feature_Block, ...)
+#   carry no abbrev or display_name.
+
 # ============================================================
 # Backend CQRS layer architecture
 # ============================================================
@@ -26,6 +35,8 @@ backend:
 
   layers:
     L1_Component:
+      abbrev: "L1"
+      display_name: {en: "No-Dependency Component Layer", ko: "의존 없는 부품 레이어", ja: "依存なし部品レイヤー", zh: "无依赖组件层", es: "Capa de componentes sin dependencias", fr: "Couche de composants sans dépendance"}
       level: 1
       directory: "src/components/"
       can_reference: []
@@ -37,10 +48,15 @@ backend:
           - "{Name}Const.{ext}"
           - "{Name}Type.{ext}"
           - "{Name}Util.{ext}"
+          - "{Name}Port.{ext}"   # transaction port, domain contracts (DEC-2026-12-09-11)
         language_patterns:
-          go:   # feature package + role files (DEC-2026-10-29-06, profiles/backend.go-service/docs/ko/backend-go.md)
-            package: ["internal/kit/", "internal/{domain}/"]   # type and pure-function files of the feature package
-            files: ["{domain}.go"]
+          go:   # layer directories under internal/, one package per concern (DEC-2026-12-11-09, profiles/backend.go-service/docs/ko/backend-go.md).
+            # existing_layout: one feature package per domain with role files (DEC-2026-10-29-06) — kept only by a project
+            # that already has it (check choice depguard-rolefiles); not the layout for new code.
+            package: ["internal/kit/", "internal/{technology}/"]   # kit, and one package per outside technology
+            existing_layout:
+              package: ["internal/kit/", "internal/{domain}/"]   # type and pure-function files of the feature package
+              files: ["{domain}.go"]
           kotlin:
             # On the JVM, package segments rather than directories are the primary key for identifying a layer.
             # package_identifier uses ArchUnit packageIdentifier syntax (consumed by the template tests).
@@ -51,9 +67,10 @@ backend:
               - "{Name}Const.kt"
               - "{Name}Type.kt"
               - "{Name}Util.kt"
-          rust:   # Cargo workspace crates (profiles/service.rust/docs/ko/backend-rust-layers.md)
+              - "{Name}Port.kt"
+          rust:   # module path — top-level modules of a single crate, crates of the same names in a Cargo workspace (DEC-2026-12-11-09, profiles/service.rust/docs/ko/backend-rust-layers.md)
             crate: ["kit", "domain"]   # types and free functions
-          typescript:   # NestJS modules (profiles/backend.typescript-nest/docs/ko/backend-nest.md)
+          typescript:   # folders and file suffixes, with Nest or without; a Nest module per domain on top (DEC-2026-12-11-09, profiles/backend.typescript-nest/docs/ko/backend-nest.md)
             directory: ["src/kit/", "src/{domain}/"]   # pure functions
         export_style: "named"  # no default export
       rules:
@@ -61,41 +78,47 @@ backend:
         - "No external framework imports"
         - "No holding state"
         - "No I/O operations"
+        - "May hold small ports and contract types that upper layers depend on — the transaction port, the contract of another domain — as interfaces and types without framework types. Implementations live in LM1 or in the providing domain and are wired at the entry point (DEC-2026-12-09-11)"
 
     LM1_Inherite:
+      abbrev: "LM1"
+      display_name: {en: "Shared Base Layer", ko: "공통 기반 레이어", ja: "共通基盤レイヤー", zh: "共享基础层", es: "Capa de base compartida", fr: "Couche de base partagée"}
       level: 1.5
       directory: "src/inherite/"
       can_reference: ["L1_Component"]
-      # LM1 allows references within the layer — {Name}Entity inheriting Base{Name} is the reason LM1 exists.
-      # (2026-07-07 ArchUnit check on a real backend project: with false, 49 legitimate inheritances were flagged as violations — this resolves the spec's self-contradiction)
+      # LM1 allows references within the layer: bases build on bases (BaseAuditEntity on BaseEntity).
+      # History: on 2026-07-07 an ArchUnit check on a real backend project flagged 49 entity-inherits-base references while
+      # concrete entities were classed as LM1. Since DEC-2026-12-11-04 a concrete entity is L2 (it sits in its domain's data
+      # layer and extends an LM1 base, which L2 may reference), so that case no longer needs this exception.
       cross_reference: true
       description: "Shared dependencies injected into L2 (Audit, DB Config, etc.)"
       naming:
         file_patterns:
           - "Base{Name}.{ext}"
-          - "{Name}Entity.{ext}"
           - "{Name}Config.{ext}"
         language_patterns:
-          go:   # feature package + role files (DEC-2026-10-29-06, profiles/backend.go-service/docs/ko/backend-go.md)
-            package: "internal/platform/"
+          go:   # layer package under internal/; existing_layout is the role-file layout a project keeps (see L1_Component)
+            package: "internal/platform/"   # the same in both layouts
           kotlin:
             package_identifier: "..inherite.."
             source_root: "src/main/kotlin"
             files:
               - "Base{Name}.kt"
-              - "{Name}Entity.kt"
               - "{Name}Config.kt"
-          rust:   # Cargo workspace crates (profiles/service.rust/docs/ko/backend-rust-layers.md)
+          rust:   # module path — top-level modules of a single crate, crates of the same names in a Cargo workspace (DEC-2026-12-11-09, profiles/service.rust/docs/ko/backend-rust-layers.md)
             crate: "infra"
             module: "infra::db"
-          typescript:   # NestJS modules (profiles/backend.typescript-nest/docs/ko/backend-nest.md)
+          typescript:   # folders and file suffixes, with Nest or without; a Nest module per domain on top (DEC-2026-12-11-09, profiles/backend.typescript-nest/docs/ko/backend-nest.md)
             directory: "src/platform/"
             files: ["prisma.service.ts"]
       rules:
-        - "Only DB connection settings and shared entity definitions allowed"
+        - "Only what is inherited or built on by every domain: base entities, common repository interfaces, the transaction runner, DB connection settings, the base of integration tests (DEC-2026-12-11-04)"
+        - "No concrete entity: an entity extends an LM1 base and sits in its domain's L2"
         - "No business logic"
 
     L2_DataLayer:
+      abbrev: "L2"
+      display_name: {en: "Data Access Layer", ko: "데이터 접근 레이어", ja: "データアクセスレイヤー", zh: "数据访问层", es: "Capa de acceso a datos", fr: "Couche d'accès aux données"}
       level: 2
       directory: "src/data/{domain}/"
       can_reference: ["L1_Component", "LM1_Inherite"]
@@ -105,38 +128,46 @@ backend:
         upper: {role: "service", elements: ["CommandService", "QueryService"], can_reference: ["lower"]}
       description: "RDBMS, NoSQL, Cache data layer"
       naming:
-        command_service: "{Domain}CommandService.{ext}"
-        query_service: "{Domain}QueryService.{ext}"
-        repository: "{Domain}Repository.{ext}"
-        template: "{Domain}Template.{ext}"
+        # one set per entity (DEC-2026-12-10-21); the entity class carries the entity's own name, no suffix (DEC-2026-12-11-02)
+        command_service: "{Entity}CommandService.{ext}"
+        query_service: "{Entity}QueryService.{ext}"
+        repository: "{Entity}Repository.{ext}"
+        template: "{Entity}Template.{ext}"
         entity:
-          rdbms: "{TableName}.{ext}"
+          rdbms: "{Entity}.{ext}"       # the entity's own name; a type the specification gives for the rows is the entity as it is
           nosql: "{Name}Document.{ext}"
         language_patterns:
-          go:   # feature package + role files (DEC-2026-10-29-06, profiles/backend.go-service/docs/ko/backend-go.md)
-            package: "internal/{domain}/"
-            files: {lower: ["store.go"], upper: ["command.go", "query.go"]}
+          go:   # layer package under internal/; existing_layout is the role-file layout a project keeps (see L1_Component)
+            package: "internal/dataservice/{concern}/"   # lowercase store (lower), CommandService and QueryService (upper), models.go for types that are not entities
+            existing_layout:
+              package: "internal/{domain}/"
+              files: {lower: ["store.go"], upper: ["command.go", "query.go"]}
           kotlin:
             package_identifier: "..data.."
             domain_slice: "..data.(*).."  # for checking the ban on cross-domain references (ArchUnit slices)
             source_root: "src/main/kotlin"
             files:
-              - "{Domain}CommandService.kt"
-              - "{Domain}QueryService.kt"
-              - "{Domain}Repository.kt"
-              - "{Domain}Template.kt"
-          rust:   # Cargo workspace crates (profiles/service.rust/docs/ko/backend-rust-layers.md)
+              - "{Entity}.kt"
+              - "{Entity}CommandService.kt"
+              - "{Entity}QueryService.kt"
+              - "{Entity}Repository.kt"
+              - "{Entity}Template.kt"
+          rust:   # module path — top-level modules of a single crate, crates of the same names in a Cargo workspace (DEC-2026-12-11-09, profiles/service.rust/docs/ko/backend-rust-layers.md)
             crate: {lower: "infra", upper: "app"}
             modules: {lower: ["infra::{domain}"], upper: ["app::{domain}::command", "app::{domain}::query"]}   # example lower-tier implementation: Pg{Domain}Repository
-          typescript:   # NestJS modules (profiles/backend.typescript-nest/docs/ko/backend-nest.md)
+          typescript:   # folders and file suffixes, with Nest or without; a Nest module per domain on top (DEC-2026-12-11-09, profiles/backend.typescript-nest/docs/ko/backend-nest.md)
             directory: "src/{domain}/data/"
             files: {lower: ["{domain}.repository.ts", "{domain}.template.ts"], upper: ["{domain}-command.service.ts", "{domain}-query.service.ts"]}
       rules:
         - "One function manages only one entity/domain"
         - "Minimal business logic — responsible for data access only"
-        - "Transaction boundaries are managed in CommandService"
+        - "Simple data control only (DEC-2026-12-09-11): CommandService does not open a transaction — it runs inside one opened by L3 (or LM2) and says it needs one (e.g. Spring propagation MANDATORY, a Go *db.Queries bound to the transaction, a Rust &mut Transaction argument)"
+        - "Repository / store receives the transaction or session and never commits"
         - "QueryService is read-only and needs no transaction"
-        - "Repository is an interface implementation"
+        - "Persistence entities do not reach the way in (controller, route): what the end takes and returns are types defined for that purpose, and the conversion is finished before the answer gets there (DEC-2026-12-11-06)"
+        - "The query side may fill DTOs directly without going through domain types"
+        - "Outside its domain only the upper tier (CommandService, QueryService) is visible; the lower tier is hidden by the language's visibility (Kotlin internal, Go lowercase or internal/, Rust pub(crate), Nest exports)"
+        - "JVM binding: Repository is a Spring Data interface. Other languages use a concrete type and make an interface only where an implementation is swapped"
         - "Template implements DSL-based queries"
         # ── Separation of query-control concerns (2026-08-13, promoted from measurements on a backend project) ──
         - "DSLContext and SQL strings belong to Template only — no DSLContext injection into Service or Repository"
@@ -145,6 +176,8 @@ backend:
         - "CommandService writes a single entity (table) only — combining writes to several entities belongs to LM2/L3. Three exceptions: a read in order to update / a single aggregate through JPA associations (cascade) / an audit-history sidecar (an accompanying append-only audit record such as change_history — confirmed by the user 2026-08-13)"
 
     LM2_Coordinate:
+      abbrev: "LM2"
+      display_name: {en: "Domain Coordination Layer", ko: "도메인 조정 레이어", ja: "ドメイン調整レイヤー", zh: "领域协调层", es: "Capa de coordinación de dominio", fr: "Couche de coordination du domaine"}
       level: 2.5
       directory: "src/coordinate/{domain}/"
       can_reference: ["L2_DataLayer", "L1_Component", "LM1_Inherite"]
@@ -154,9 +187,11 @@ backend:
         command: "{Domain}CommandCoordinator.{ext}"
         query: "{Domain}QueryCoordinator.{ext}"
         language_patterns:
-          go:   # feature package + role files (DEC-2026-10-29-06, profiles/backend.go-service/docs/ko/backend-go.md)
-            package: ["internal/{domain}/", "internal/{concern}/"]
-            files: ["coordinate.go"]
+          go:   # layer package under internal/; existing_layout is the role-file layout a project keeps (see L1_Component)
+            package: "internal/coordinate/{concern}/"
+            existing_layout:
+              package: ["internal/{domain}/", "internal/{concern}/"]
+              files: ["coordinate.go"]
           kotlin:
             package_identifier: "..coordinate.."
             domain_slice: "..coordinate.(*).."
@@ -164,10 +199,10 @@ backend:
             files:
               - "{Domain}CommandCoordinator.kt"
               - "{Domain}QueryCoordinator.kt"
-          rust:   # Cargo workspace crates (profiles/service.rust/docs/ko/backend-rust-layers.md)
+          rust:   # module path — top-level modules of a single crate, crates of the same names in a Cargo workspace (DEC-2026-12-11-09, profiles/service.rust/docs/ko/backend-rust-layers.md)
             crate: "app"
             module: "app::{concern}::coordinator"
-          typescript:   # NestJS modules (profiles/backend.typescript-nest/docs/ko/backend-nest.md)
+          typescript:   # folders and file suffixes, with Nest or without; a Nest module per domain on top (DEC-2026-12-11-09, profiles/backend.typescript-nest/docs/ko/backend-nest.md)
             directory: "src/{domain}/coordinate/"
       rules:
         - "Group by shared domain concern, not by how often something is reused — do not put different concerns into one Coordinator just because they are called together (DEC-2026-09-30-04)"
@@ -177,6 +212,8 @@ backend:
         - "Do not assemble JSON or other serialized payloads as strings — use a DTO + serializer (ObjectMapper) (2026-08-13)"
 
     L3_Composite:
+      abbrev: "L3"
+      display_name: {en: "Use-Case Composition Layer", ko: "유스케이스 조합 레이어", ja: "ユースケース組み立てレイヤー", zh: "用例组合层", es: "Capa de composición de casos de uso", fr: "Couche de composition des cas d'usage"}
       level: 3
       directory: "src/composite/{domain}/"
       can_reference: ["L2_DataLayer", "LM2_Coordinate", "L1_Component"]
@@ -188,9 +225,11 @@ backend:
         listener: "{Domain}Listener.{ext}"
         task: "{Domain}Task.{ext}"
         language_patterns:
-          go:   # feature package + role files (DEC-2026-10-29-06, profiles/backend.go-service/docs/ko/backend-go.md)
-            package: "internal/{domain}/"
-            files: ["usecase.go"]
+          go:   # layer package under internal/; existing_layout is the role-file layout a project keeps (see L1_Component)
+            package: "internal/usecase/{concern}/"
+            existing_layout:
+              package: "internal/{domain}/"
+              files: ["usecase.go"]
           kotlin:
             package_identifier: "..composite.."
             domain_slice: "..composite.(*).."
@@ -200,19 +239,24 @@ backend:
               - "{Domain}QueryCompositeService.kt"
               - "{Domain}Listener.kt"
               - "{Domain}Task.kt"
-          rust:   # Cargo workspace crates (profiles/service.rust/docs/ko/backend-rust-layers.md)
+          rust:   # module path — top-level modules of a single crate, crates of the same names in a Cargo workspace (DEC-2026-12-11-09, profiles/service.rust/docs/ko/backend-rust-layers.md)
             crate: "app"
             module: "app::{domain}::usecase"
-          typescript:   # NestJS modules (profiles/backend.typescript-nest/docs/ko/backend-nest.md)
+          typescript:   # folders and file suffixes, with Nest or without; a Nest module per domain on top (DEC-2026-12-11-09, profiles/backend.typescript-nest/docs/ko/backend-nest.md)
             directory: "src/{domain}/"
             files: ["{domain}-command.composite-service.ts", "{domain}.listener.ts", "{domain}.task.ts"]
       rules:
         - "May call LM2 or L2 only"
         - "Corresponds to one business use case"
+        - "Combines, computes, shapes (DEC-2026-12-09-11): combines L2/LM2 calls, calls injection-free pure objects for calculation, and shapes the result into the use case's response"
+        - "Opens the transaction — for one entity and especially for several entities that must be saved together — through a transaction port: an interface owned by L3 or placed in L1, with no framework types; the implementation lives in LM1 and is wired at the entry point"
+        - "Does not call another domain's L3 or L2. Another domain is reached only through its contract — an interface, dedicated types or events the providing domain publishes (a facade, a query API), or a port the consumer owns that the provider implements. The contract types sit at L1 level, implementations are wired at the entry point; which side owns the contract is a language binding"
         - "Listener/Task are at the same level"
         - "Do not assemble JSON or other serialized payloads as strings — use a DTO + serializer (ObjectMapper) (2026-08-13)"
 
     Route_Controller:
+      abbrev: "Route"
+      display_name: {en: "Request Entry Layer", ko: "요청 진입 레이어", ja: "リクエスト入口レイヤー", zh: "请求入口层", es: "Capa de entrada de peticiones", fr: "Couche d'entrée des requêtes"}
       level: 4
       directory: "src/controller/"
       can_reference: ["L3_Composite", "L1_Component"]
@@ -223,17 +267,19 @@ backend:
           - "{Domain}Controller.{ext}"
           - "{Domain}Router.{ext}"
         language_patterns:
-          go:   # feature package + role files (DEC-2026-10-29-06, profiles/backend.go-service/docs/ko/backend-go.md)
-            files: ["internal/{domain}/http.go", "cmd/api/main.go"]
+          go:   # layer package under internal/; existing_layout is the role-file layout a project keeps (see L1_Component)
+            package: ["internal/handler/", "cmd/{app}/"]
+            existing_layout:
+              files: ["internal/{domain}/http.go", "cmd/api/main.go"]
           kotlin:
             package_identifier: "..controller.."
             source_root: "src/main/kotlin"
             files:
               - "{Domain}Controller.kt"
-          rust:   # Cargo workspace crates (profiles/service.rust/docs/ko/backend-rust-layers.md)
+          rust:   # module path — top-level modules of a single crate, crates of the same names in a Cargo workspace (DEC-2026-12-11-09, profiles/service.rust/docs/ko/backend-rust-layers.md)
             crate: "api"
             module: "api::{domain}"
-          typescript:   # NestJS modules (profiles/backend.typescript-nest/docs/ko/backend-nest.md)
+          typescript:   # folders and file suffixes, with Nest or without; a Nest module per domain on top (DEC-2026-12-11-09, profiles/backend.typescript-nest/docs/ko/backend-nest.md)
             files: ["src/{domain}/{domain}.controller.ts"]
       rules:
         - "May call L3 only (business logic)"
@@ -337,8 +383,10 @@ backend:
 # Frontend layer architecture
 # ============================================================
 frontend:
-  # Compatibility alias for older hooks and project layer maps.
-  # New projects should select a variant below. Default: web.
+  # LEGACY (atomic) — kept only as a compatibility alias for older hooks and project layer maps of existing projects.
+  # New projects select variants.web or variants.mobile (Foundation → … → App Shell). Default: web.
+  # The legacy order's rules differ from web/mobile (e.g. Molecule may call L2 hooks, Semantic Component may not call
+  # DataState) — do not mix the two vocabularies in one document.
   layer_order: &frontend_atomic_layer_order
     - "L1"
     - "LM"
@@ -351,6 +399,8 @@ frontend:
 
   layers: &frontend_atomic_layers
     L1:
+      abbrev: "L1"
+      display_name: {en: "No-Dependency Utility Layer", ko: "의존 없는 도구 레이어", ja: "依存なしユーティリティレイヤー", zh: "无依赖工具层", es: "Capa de utilidades sin dependencias", fr: "Couche d'utilitaires sans dépendance"}
       level: 1
       directory: "src/core/"
       can_reference: []
@@ -368,6 +418,8 @@ frontend:
         - "No access to global state"
 
     LM:
+      abbrev: "LM"
+      display_name: {en: "Contract Layer", ko: "계약 레이어", ja: "契約レイヤー", zh: "契约层", es: "Capa de contratos", fr: "Couche de contrats"}
       level: 1.5
       directory: "src/models/"
       can_reference: ["L1"]
@@ -385,6 +437,8 @@ frontend:
         - "No UI logic"
 
     L2:
+      abbrev: "L2"
+      display_name: {en: "State Adapter Layer", ko: "상태 어댑터 레이어", ja: "状態アダプターレイヤー", zh: "状态适配层", es: "Capa de adaptadores de estado", fr: "Couche d'adaptateurs d'état"}
       level: 2
       directory: "src/hooks/"
       can_reference: ["L1", "LM"]
@@ -595,7 +649,7 @@ frontend:
         Route_Surface:
           level: 6
           directory: "src/routes/"
-          can_reference: ["Foundation", "Contract", "Feature_Block", "App_Shell"]   # App_Shell: route files wrap themselves in the shell layout and providers (the reverse direction is forbidden)
+          can_reference: ["Foundation", "Contract", "DataState", "Feature_Block", "App_Shell"]   # App_Shell: route files wrap themselves in the shell layout and providers (the reverse direction is forbidden). DataState: server-side prefetch only (DEC-2026-12-09-12)
           cross_reference: false
           description: "URL entry point, route params, permission boundary, screen assembly. A {RouteName}Page that assembles several Sections belongs to this layer wherever it sits (routes or features) — put it before the Feature_Block mapping in the layer-map (DEC-2026-11-01-19)"
           naming:
@@ -605,7 +659,7 @@ frontend:
           rules:
             - "Responsible only for resolving the route context and placing Feature_Blocks"
             - "No direct transport calls"
-            - "No DataState hook calls — routing and auth hooks only (DataState is not in can_reference)"
+            - "DataState only for server-side prefetch: queryClient.prefetchQuery with the key factory and DataState query options, handed down through HydrationBoundary. No client DataState hooks (use…Query, use…Mutation) and no mutations — the diff rule no-client-datastate-in-route checks new lines (DEC-2026-12-09-12)"
             - "Do not export as reusable UI"
 
         App_Shell:
@@ -712,7 +766,7 @@ frontend:
           rules:
             - "No references to domain models, Store, or Contract"
             - "Works from props (variant, intent, size axes) and Foundation tokens alone"
-            - "Must be a separate module (SPM package / Gradle module) — the compiler enforces that it cannot import the app target"
+            - "When the project has modules (SPM packages / Gradle modules), the design system is the first one — the compiler then enforces that it cannot import the app target. Without modules it is kept by folder and by the check (DEC-2026-12-11-10)"
 
         Semantic_Component:
           level: 4
@@ -781,6 +835,64 @@ frontend:
             - "No direct references to Feature Block — wraps the Route Surface"
             - "No domain use case logic"
             - "Store creation (@StateObject) and the .environmentObject chain live here, in one place"
+
+# ============================================================
+# Language-independent principles (DEC-2026-12-09-11)
+# ============================================================
+# Rules that hold in every stack. Each profile states how its language expresses them (profile docs, conventions).
+principles:
+  - id: "ports-owned-by-consumer"
+    rule: "A port is defined by the side that uses it, small, with only what that side needs. One entry point (composition root) wires implementations."
+  - id: "interfaces-only-where-swapped"
+    rule: "Make an interface or trait only at a boundary where an implementation is swapped (another implementation, a test double) — never just to group code."
+  - id: "no-lookup-by-name"
+    rule: "Do not look dependencies up by name or string (bean names, service locators): it hides the type reference from static checks. Inject by type."
+  - id: "domains-do-not-import-each-other"
+    rule: "Domain packages / modules do not import each other directly. Another domain is reached through its contract (see the L3 rules)."
+  - id: "module-cycle-is-a-design-signal"
+    rule: "A cycle between modules is a design signal: break it with an event, or lift the shared concern to LM2 — do not paper over it (forwardRef, lazy lookups)."
+  - id: "tests-may-use-doubles"
+    rule: "Test files may reference adapters or doubles that production code may not; boundary checks leave tests out by default and say so."
+
+# ============================================================
+# CLI and daemon layers — entry point → core → adapters (DEC-2026-12-09-11)
+# ============================================================
+# The same idea as the backend layers, for tools without the CQRS shape: adapters do simple control of the outside
+# world, the core combines them to do the work, one entry point chooses and wires the implementations.
+# Profile: cli.go (enforcement: profiles/cli.go/enforcement/.golangci.yml.template).
+cli:
+  layer_order: ["Core", "Adapter", "Entry"]   # dependencies point inward: the core is the bottom
+  layers:
+    Adapter:
+      level: 2
+      can_reference: ["Core"]   # an adapter implements a port the core defines, so it may import the core's types
+      cross_reference: false    # adapters do not import each other
+      description: "Files, network, processes, storage — simple control of the outside world. Implements ports the core defines."
+      language_patterns:
+        go: {package: "internal/adapters/{name}/"}
+      rules:
+        - "Does not import another adapter or the entry point"
+        - "Simple control only — no decisions that belong to the work itself"
+    Core:
+      level: 1
+      can_reference: []
+      cross_reference: true     # core packages may use each other
+      description: "The work itself. Defines the ports it needs (small interfaces) and knows no adapter."
+      language_patterns:
+        go: {package: "internal/{feature}/"}
+      rules:
+        - "Does not import an adapter or the entry point"
+        - "Returns errors and never ends the process (os.Exit) — the entry point decides exit codes"
+    Entry:
+      level: 3
+      can_reference: ["Core", "Adapter"]
+      cross_reference: false
+      description: "Flags, configuration, choosing and wiring adapters, signals, exit codes."
+      language_patterns:
+        go: {package: "cmd/{binary}/"}
+      rules:
+        - "Stays thin: wiring only. Work that grows here moves to a core package"
+        - "Turns signals into context cancellation and waits for long-running work to end"
 
 # ============================================================
 # The three boundaries a layer cannot cover (DEC-2026-11-05-02, MB-strata-kit-2026-051)

@@ -239,7 +239,13 @@ def validate_file_name(file_path, layer_name, naming_rules, project_type):
             f"파일명 '{file_name}'이 {default_file_case} 규칙을 따르지 않습니다."
         )
 
-    if layer_naming:
+    if layer_naming and layer_naming.get("plain_names"):
+        # 이 레이어는 접미사 없는 이름을 받는다(L2 의 엔티티·결과 타입 — DEC-2026-12-11-02). 다른 레이어의 역할 접미사로
+        # 끝나는 이름만 자리가 틀린 것으로 본다.
+        foreign = next((s for s in OTHER_LAYER_SUFFIXES if base_name.endswith(s)), None)
+        if foreign:
+            warnings.append(f"레이어 '{layer_name}'에 다른 레이어의 역할 이름 '{foreign}'. 이 레이어의 이름: {', '.join(layer_naming.get('examples', [])[:3])}")
+    elif layer_naming:
         examples = layer_naming.get("examples", [])
         if examples and not any(_matches_pattern(file_name, ex) for ex in examples):
             warnings.append(
@@ -250,13 +256,16 @@ def validate_file_name(file_path, layer_name, naming_rules, project_type):
     return warnings
 
 
+OTHER_LAYER_SUFFIXES = ("CompositeService", "Coordinator", "Controller", "Router", "Listener")   # L2 가 아닌 레이어의 역할
+
+
 def _matches_pattern(filename, example):
     name = os.path.splitext(filename)[0]
     ex_name = os.path.splitext(example)[0]
     for suffix in ["CommandService", "QueryService", "Repository", "Template",
                    "Controller", "Router", "Coordinator", "CompositeService",
                    "Listener", "Task", "Document", "Entity", "Config",
-                   "Component", "Const", "Type", "Util", "Enum",
+                   "Component", "Const", "Type", "Util", "Enum", "Port",
                    "ViewModel", "DTO", "Api", "Interface",
                    "Partial", "Page", "Layout", "Block", "Panel", "Dialog",
                    "Table", "Route", "Shell", "Provider"]:

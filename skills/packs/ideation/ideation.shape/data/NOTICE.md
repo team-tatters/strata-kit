@@ -4,7 +4,7 @@
 at commit e02ec7e226a6e4f8419fd3b88a1d8e472d421b32 (brainstorming skill v1.1, author jwynia). The skill declares
 `license: MIT` in its SKILL.md frontmatter.
 
-`python3 -m kb ideas draw` uses it only when the vault has too few records to draw collision material from, and
+`"$STRATA_PYTHON" "$STRATA_KIT/kb" ideas draw` uses it only when the vault has too few records to draw collision material from, and
 prints its source next to every constraint it shows.
 
 ## License notice for constraints.json

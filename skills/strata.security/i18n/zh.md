@@ -14,8 +14,8 @@
 2. **判断前先顺着链接走。** 对每个要处理的项，打开 `security/matches/<day>.yaml` 中的记录与匹配：以哪个标识符匹配、哪个范围、分数多少以及来自哪个来源（NVD、CNA、厂商）、是否由其他来源补入。证据：记录 id 与匹配 id。
 3. **与人一起分类。** 紧急项已有工单（每日作业生成，默认归属 infra）——展示工单，只问归属（`assign`）。对建议项提问：升为工单（`promote <match> --by`）、写明理由与期限接受为风险（`accept ... --until --by`）、或留在笔记中。不要独自决定。证据：命令输出。
 4. **给无眼对象以眼睛。** 对每个无眼对象询问其公告位置（GitHub 仓库、厂商页面），写入 `security/sources.yaml` 的手动链接；没有锁文件的仓库，说明所需的 SBOM。证据：manual_links 行。
-5. **用实测值重建清单，绝不从服务器获取。** 当人粘贴 `docker ps`、compose、`dpkg-query` 输出或 OS 版本时，只保留镜像、版本和包名（去掉环境变量、密码、哈希），放到 `security/registry.yaml` 指向的位置，运行 `python3 -m kb security inventory --project <p> --env <e> --write` 并展示差异。 种类为 `snapshot` 的服务器无需粘贴：只读的 Quilt 片段发送实测（OS、包、容器），中枢在清单旁写入 `<env>.snapshot.json`，每日任务据此重建清单。此时不向人索要实测，而是阅读差异和无眼行（`packages`、`containers` — 片段读不到的内容，或没有来源的 rpm 包）。仍然不在服务器上运行任何命令。证据：差异输出。
-6. **阈值只通过命令修改。** `python3 -m kb security grading set --project <p> [--env <e>] epss_threshold <值> --by <人>` —— history 行就是记录。证据：history 条目。
+5. **用实测值重建清单，绝不从服务器获取。** 当人粘贴 `docker ps`、compose、`dpkg-query` 输出或 OS 版本时，只保留镜像、版本和包名（去掉环境变量、密码、哈希），放到 `security/registry.yaml` 指向的位置，运行 `"$STRATA_PYTHON" "$STRATA_KIT/kb" security inventory --project <p> --env <e> --write` 并展示差异。 种类为 `snapshot` 的服务器无需粘贴：只读的 Quilt 片段发送实测（OS、包、容器），中枢在清单旁写入 `<env>.snapshot.json`，每日任务据此重建清单。此时不向人索要实测，而是阅读差异和无眼行（`packages`、`containers` — 片段读不到的内容，或没有来源的 rpm 包）。仍然不在服务器上运行任何命令。证据：差异输出。
+6. **阈值只通过命令修改。** `"$STRATA_PYTHON" "$STRATA_KIT/kb" security grading set --project <p> [--env <e>] epss_threshold <值> --by <人>` —— history 行就是记录。证据：history 条目。
 7. **只在条件成立时打补丁。** `patch plan <order>` 给出条件（代码层面、无停机、数分钟内替换、已记录的接受）。`patch run` 无条件则拒绝；需要接受的执行必须先在工单中记录人的接受。证据：工单中的计划与执行记录。
 
 ## 合理化
@@ -40,6 +40,6 @@
 ## 验证
 
 - 每个动作都指向当天笔记的一行或一个匹配 id。
-- 清单变更后 `python3 -m kb security inventory --all` 退出码为 0。
+- 清单变更后 `"$STRATA_PYTHON" "$STRATA_KIT/kb" security inventory --all` 退出码为 0。
 - grading.yaml 的 history 只增加了实际变更；accepted-risks.yaml 每行都有 reason、until、by。
 - 未触碰服务器或产品自身的流程。

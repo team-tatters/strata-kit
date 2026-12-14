@@ -1,0 +1,294 @@
+{
+  "meta": {
+    "title": "strata-kit — a methodology kit where the rules you fit to your work carry across sessions",
+    "description": "strata-kit treats the rules for working with agents as data. What you choose for your project and team is kept in files with its reason, so a new session, another agent or a person starts from the same settings and the same records. Runs on Claude Code, Codex and agents that read AGENTS.md. MIT licensed."
+  },
+  "nav": {
+    "skip": "Skip to content",
+    "home": "strata-kit home",
+    "docs": "Docs",
+    "tour": "Tour",
+    "github": "GitHub",
+    "language": "Language"
+  },
+  "hero": {
+    "title": "Rules fitted to you, still in place when the session changes",
+    "lede": "strata-kit treats the rules for working with agents as data. What you pick, switch off or add for your project, your team and your own habits is kept in files with its reason, and a new session, another agent or a person starts from the same settings and the same records. Checks wrap the tools you already use and add grades and a record; the history of the work lives outside the code repository.",
+    "runsOn": "Runs on Claude Code first, and on Codex and any agent that reads AGENTS.md and SKILL.md.",
+    "primary": "Read the docs",
+    "secondary": "Source on GitHub"
+  },
+  "strata": {
+    "label": "Inside the vault, three kinds of record lie in layers. A new session is a break in the layers, and the record stitches across it.",
+    "vault": "vault",
+    "index": "Index",
+    "indexNote": "generated, never edited by hand",
+    "living": "Living docs",
+    "livingNote": "one per topic, updated in place",
+    "worklog": "Work log",
+    "worklogNote": "only ever added to",
+    "fault": "new session",
+    "tagline": "Work in layers. Keep the thread."
+  },
+  "install": {
+    "heading": "Install in one line",
+    "body": "The script checks for git, Python 3.11+ and uv, gets the kit (or fast-forwards a clone you already have), creates a vault, and installs or updates the Claude Code plugin and the Codex skills when it finds those apps. It prints every command it runs. Files already in your vault are left as they are, and your shell settings change only if you add --write-rc. Run the same line again to update.",
+    "needs": "Requires Python 3.11+, git and uv.",
+    "copy": "Copy",
+    "copyLabel": "Copy the install command",
+    "copied": "Copied",
+    "copyFailed": "Select the line to copy it",
+    "other": "Install step by step",
+    "channelsHeading": "Where it goes",
+    "channels": [
+      {
+        "app": "Claude Code",
+        "how": "Two plugin lines (the script runs them for you) — skills, session-start and pre-compaction hooks, the engine, the MCP server"
+      },
+      {
+        "app": "Codex",
+        "how": "The script copies the skills into ~/.codex/skills; the wizard writes AGENTS.md"
+      },
+      {
+        "app": "Other apps that read AGENTS.md",
+        "how": "They read the same rules from the AGENTS.md the wizard writes, and use the engine from the command line"
+      }
+    ]
+  },
+  "does": {
+    "heading": "Five differences",
+    "items": [
+      {
+        "title": "Rules are data",
+        "body": "The rules of work are cards with a strength (must, should, may), when they apply and when they don't, evidence, counter-examples and how to check them. Guidance files are generated from the cards, so when a rule changes the guidance follows, and what your project chose stays as it was.",
+        "limit": "In the end the agent reads the generated guidance as text. Data helps keeping and generating rules; it does not by itself make the agent follow them better."
+      },
+      {
+        "title": "Checks run, and their results are kept",
+        "body": "It wraps the checkers you already use (ArchUnit, dependency-cruiser, depguard, clippy…) without changing them, decides by grade whether a result warns or blocks, and records every run. A run where the checker crashed or saw nothing is never recorded as clean. The tests, checks and builds the agent runs are written down with their results by a hook, not by the model, and their summary moves into the handoff when the session closes. If a handoff says the tests passed and there is no record of a pass, a check warns.",
+        "limit": "The wrapped checker blocks, not the kit itself. The layer hook that runs while you edit is installed per project. The hook records only the command and its result; it does not know which files the command checked."
+      },
+      {
+        "title": "Work carries on when the session breaks",
+        "body": "When a session opens, a header shows the project, the cards to keep what to do next, and the open orders with their progress; before the context is compacted, progress is written to a file. A handoff closes only when every unfinished item says what blocks it. A hook also records whether the header actually reached the session, so a session that never got its guidance can be found later.",
+        "limit": "What carries on is the record in the vault. A session that left no record does not carry on."
+      },
+      {
+        "title": "A profile for each stack",
+        "body": "Layers are defined by role, and how that role shows in Kotlin, Go, Rust, NestJS, Next.js and SwiftUI — and what enforces it — follows each language's own conventions. A profile with no checker to enforce it yet says so in its guidance.",
+        "limit": "Active means a checker has run on a real project and left a record; those projects still belong to one person. The NestJS profile installs no layer check."
+      },
+      {
+        "title": "The shared repository stays clean",
+        "body": "Session records, tasks and knowledge documents go into the vault outside the code repository; the repository keeps only the project's guidance and CI checks. There is also a layout that commits nothing to a team repository.",
+        "limit": "Keeping records outside the repository means syncing them separately, and they move apart from branches."
+      }
+    ]
+  },
+  "fit": {
+    "heading": "Fit the rules to you, and keep what you fitted",
+    "lede": "Customisation that lasts is the centre of this methodology. Everything you change is a file, so updating the kit keeps your choices, and you can always find out why they were made.",
+    "items": [
+      {
+        "title": "In a project",
+        "body": "Pick a profile, switch off should cards with a reason, reclassify an existing folder layout with a layer map, and set check grades and the project's own constraints."
+      },
+      {
+        "title": "For yourself",
+        "body": "Habits that span projects become your own skills. If you replace a core skill, the session header always says so."
+      },
+      {
+        "title": "In the kit",
+        "body": "A new language profile or a new card goes into the kit. A profile starts as draft and becomes active once its checker has run on a real project."
+      }
+    ],
+    "link": "Customisation and configuration management",
+    "limit": "There is no user layer for your own profiles yet; today you add one by forking or contributing to the kit."
+  },
+  "parts": {
+    "heading": "The parts of the kit",
+    "lede": "Each part of the core has its own rules of conduct.",
+    "cards": {
+      "title": "Recommendation cards",
+      "body": "The rules of the work. Each card has a claim, a strength (must, should or may), when it applies and when it does not, evidence, counter-examples and how to verify it. Eight base rules apply to every project.",
+      "link": "Cards and base rules"
+    },
+    "skills": {
+      "title": "Skills",
+      "body": "The procedures the agent follows: 16 core skills in six languages, plus optional packs for ideation and design. Retrospectives and ideation are not stages of the workflow but something you call on when you want them; the agent gives questions and records, not conclusions or ideas of its own. When a session opens, a header shows the project, its must cards and the next action, and the entry skill routes what you ask to the skill that owns it.",
+      "link": "Skills and the flow of work"
+    },
+    "roles": {
+      "title": "Roles",
+      "body": "Six roles share the work: builder, worker, reviewer, supporter, operator and librarian. Each has what it may and may not do.",
+      "link": "The big picture"
+    },
+    "profiles": {
+      "title": "Profiles",
+      "body": "A bundle for one stack: the layers it declares, the checker that enforces them and the cards it turns on. The guidance wizard reads your project, proposes a profile, and writes AGENTS.md and CLAUDE.md once you approve.",
+      "active": "Active",
+      "draft": "Draft",
+      "meaning": "Active means the profile is used on a real project, and its layer checker has run there and left a record.",
+      "link": "All profiles"
+    }
+  },
+  "compare": {
+    "heading": "How it differs from similar tools",
+    "lede": "The shape of four widely used agent harnesses and methodologies, side by side. This is not a verdict on which is better, only how each answers the same questions. They are named by kind rather than by name.",
+    "cols": [
+      "",
+      "Skill library",
+      "Spec-driven CLI",
+      "Multi-agent agile",
+      "IDE steering",
+      "strata-kit"
+    ],
+    "rows": [
+      {
+        "label": "How rules are written",
+        "cells": [
+          "Prose (skill files)",
+          "Prose (constitution, templates)",
+          "Prose (agent skills)",
+          "Prose + inclusion rules",
+          "Data (strength, conditions, counter-examples, checks)"
+        ]
+      },
+      {
+        "label": "Checks",
+        "cells": [
+          "Process rules inside the session",
+          "Human review between steps",
+          "Human review",
+          "Hooks automate actions",
+          "Wraps existing checkers with grades and a record"
+        ]
+      },
+      {
+        "label": "Session continuity",
+        "cells": [
+          "Guidance re-injected at start and after compaction",
+          "Artefact files",
+          "Artefacts, tickets",
+          "Fixed steering files",
+          "Header, handoff, ledger, pre-compaction snapshot"
+        ]
+      },
+      {
+        "label": "Where artefacts live",
+        "cells": [
+          "In the repository",
+          "In the repository",
+          "In the repository",
+          "In the repository + global",
+          "Outside the repository (vault)"
+        ]
+      },
+      {
+        "label": "Customisation",
+        "cells": [
+          "Fork",
+          "Presets, extensions, catalogues",
+          "Modules, personal overrides",
+          "Global and workspace files",
+          "Project choices, user skill layer, kit contributions"
+        ]
+      }
+    ],
+    "note": "Checked against each tool's public documentation on 2026-12-09. Other tools are ahead on the breadth of profiles and on community-grown extensions."
+  },
+  "effect": {
+    "heading": "Effect, only in numbers counted from records",
+    "lede": "None of the tools compared publishes measured effects on real work; most rely on testimonials and popularity. Even in a controlled study, developers' sense of speed and the measurement pointed opposite ways. So we leave out impressions and show only runs under the same conditions and trends counted from records, each with its scope.",
+    "figures": [
+      {
+        "value": "24 / 46",
+        "label": "test scenes that failed without the skill and passed with it",
+        "note": "Runs with and without the skill were compared on the same model, in isolation."
+      },
+      {
+        "value": "8–14 → 0–2",
+        "label": "Structure violations left in a 16-session task — without the kit vs with the kit, for all three models, Haiku · Sonnet · Opus",
+        "note": "The same task compared with the same model. Hidden-test passes stayed the same (104–108 of 108), and the cost, about 1.8–2× (1.1–1.7× for Opus), comes from the amount of code divided into layers."
+      },
+      {
+        "value": "8.3 → 0",
+        "label": "Structure violations left in a Go project that already had a structure — average without the kit vs all six runs with the kit",
+        "note": "go test runs the profile's structure check. NestJS, done the same way, had 47–52 injectable components and 0 check violations in all six runs."
+      },
+      {
+        "value": "0.88 → 0.30",
+        "label": "Share of open work the next session recovered, with and without the last handoff",
+        "note": "Six real handoff points in a vault (two projects) × two runs, read-only, no person present. Scored by one Claude judge blind to the condition. A third project went from 0.83 to 0.24."
+      },
+      {
+        "value": "1,614",
+        "label": "layer-direction violations found by one checker run on a backend that had no checks",
+        "note": "Structural debt that human review had passed, made visible as a number. Found, not fixed."
+      },
+      {
+        "value": "68 → 0",
+        "label": "layer violations in one command-line tool, over four runs after the checker came in",
+        "note": "The rules' scope was fitted to the project, and the remaining violations were fixed in the code to reach 0."
+      },
+      {
+        "value": "1,100+",
+        "label": "decision records kept across projects, with about 450 session records",
+        "note": "Superseded decisions were 5–10% per project. When a decision changes, the old record stays, marked as superseded."
+      }
+    ],
+    "methodHeading": "Reported monthly, in the same shape",
+    "method": [
+      "One scope line: who, which projects, period, kit revision, number of sessions. With no comparison group, it says so.",
+      "A controlled slice: the same tasks run without and with the kit, several times on the same model. The only part that can say whether it helps.",
+      "Trends counted from records: sessions started from a handoff, superseded decisions and their age, the trend of check violations, reverted commits and reopened tasks.",
+      "What it does not show: no team use, no outside replication, and the selection effect of the maker being the user."
+    ],
+    "note": "The raw YAML is published next to each report so anyone can recount it with the same commands. Count it on your project and tell us.",
+    "link": "Checks and grades"
+  },
+  "tour": {
+    "heading": "Learn it on an example project",
+    "lede": "The tour takes one example project from start to finish, one concept per lesson. Each lesson gives the command to run or the words to say to the agent, and the output to expect.",
+    "colCourse": "Course",
+    "colProject": "Example project",
+    "colLearn": "What you learn",
+    "colNeeds": "You need",
+    "courses": [
+      {
+        "name": "Common course",
+        "project": "shop-docs, guides for orders, payments and refunds",
+        "learn": "The whole method, from install through plan, specification, decision, build, verification and handoff to the next session",
+        "needs": "Python 3.11+, git, uv, Claude Code"
+      },
+      {
+        "name": "Web course",
+        "project": "shop-web, a Next.js order screen",
+        "learn": "Choosing a profile, frontend layers, the layer checker and the design contract",
+        "needs": "The common course and Node.js"
+      },
+      {
+        "name": "API course",
+        "project": "shop-api, a Kotlin and Spring order service",
+        "learn": "CQRS layers, ArchUnit checks and optional rules such as soft delete",
+        "needs": "The common course, a JDK and Gradle"
+      }
+    ],
+    "start": "Start the common course",
+    "note": "Start with the common course. All 18 lessons across the three courses are written from outputs actually run in a temporary environment."
+  },
+  "limits": {
+    "heading": "Current status",
+    "items": [
+      "The effect was measured by comparison under the same conditions on a 16-session task ported to Kotlin · NestJS · Go · Rust, with Claude Haiku · Sonnet · Opus and Gemini.",
+      "Five of the eight profiles are active; Go service · NestJS · Rust are draft. The three draft profiles also have structure checks that hold the layers.",
+      "We recommend that a new team start every check at advisory and raise grades after seeing the numbers."
+    ]
+  },
+  "footer": {
+    "by": "by Tatters Lab",
+    "license": "Open source under the MIT license.",
+    "quilt": "Quilt, the orchestrator strata-kit was built alongside",
+    "docsNote": "The docs are in six languages; Korean is the original."
+  }
+}

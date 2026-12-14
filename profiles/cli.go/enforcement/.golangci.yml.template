@@ -1,20 +1,34 @@
-# strata-kit cli.go enforcement — depguard keeps cmd/ thin and internal/ layered by package ownership.
-# Copy to the project root as .golangci.yml and adjust the package list to the project's internal/ layout.
+# strata-kit cli.go enforcement — the profile's declared shape: cmd → internal (ports/adapters by package).
+#   - cmd/ wires everything: it may import any internal package, adapters included (no rule).
+#   - internal/adapters/<name> is one adapter: it may use the other internal packages (the ports it implements),
+#     never another adapter and never cmd.
+#   - every other internal package (the core and its ports) must not import an adapter or cmd.
+# A project without internal/adapters/ gets no findings from these rules; one without internal/app or internal/domain
+# needs nothing extra. Copy to the project root as .golangci.yml and replace {{MODULE}} with the module path (go.mod).
+# Test files (*_test.go) are left out ("!$test"): a test may use an adapter as a test double (a mock adapter);
+# delete "!$test" from a rule to check tests too.
+# Only depguard runs here, so `kb enforce run --family layers` counts layer findings alone; run go vet separately.
 version: "2"
 linters:
-  enable: [depguard, govet, staticcheck]
+  default: none
+  enable: [depguard]
   settings:
     depguard:
       rules:
-        cmd-only-wires:
-          files: ["**/cmd/**"]
+        adapters-stay-apart:
+          files: ["**/internal/adapters/**", "!$test"]
           deny:
             - pkg: "{{MODULE}}/internal/adapters"
-              desc: "cmd wires ports to adapters through internal/app, never adapters directly"
-        domain-has-no-adapters:
-          files: ["**/internal/domain/**"]
+              desc: "an adapter must not import another adapter; share through a port package or let cmd wire them"
+            - pkg: "{{MODULE}}/cmd"
+              desc: "adapters must not import cmd; cmd wires adapters, not the other way"
+        core-has-no-adapters:
+          files: ["**/internal/**", "!**/internal/adapters/**", "!$test"]
           deny:
             - pkg: "{{MODULE}}/internal/adapters"
-              desc: "domain must not depend on adapters"
-            - pkg: "{{MODULE}}/internal/app"
-              desc: "domain must not depend on app"
+              desc: "core and port packages must not import an adapter; define a port here and let cmd inject the adapter"
+            - pkg: "{{MODULE}}/cmd"
+              desc: "internal packages must not import cmd"
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

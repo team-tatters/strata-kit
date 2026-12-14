@@ -1,0 +1,11 @@
+{
+  "knowledge-base": {
+    "type": "stdio",
+    "command": "sh",
+    "args": [
+      "${CLAUDE_PLUGIN_ROOT}/hooks/run.sh",
+      "mcp"
+    ],
+    "env": {}
+  }
+}

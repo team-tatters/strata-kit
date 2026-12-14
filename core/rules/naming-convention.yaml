@@ -31,14 +31,17 @@ common:
 # ============================================================
 backend:
   L1_Component:
-    file_suffix: ["Component", "Const", "Type", "Util", "Enum"]
+    file_suffix: ["Component", "Const", "Type", "Util", "Enum", "Port"]   # Port: transaction port and domain contracts may sit in L1 (DEC-2026-12-09-11)
     examples:
       - "DateUtil.ts"
       - "OrderType.ts"
+      - "TransactionPort.kt"
       - "ErrorCodeConst.ts"
       - "PaginationComponent.ts"
 
   LM1_Inherite:
+    # What is inherited: abstract classes and base types (DEC-2026-12-11-04). A concrete entity is not LM1 — it
+    # extends an LM1 base and sits in its domain's L2.
     file_prefix: ["Base"]
     file_suffix: ["Entity", "Config"]
     examples:
@@ -46,10 +49,15 @@ backend:
       - "BaseMongoConfig.ts"
 
   L2_DataLayer:
-    command: "{Domain}CommandService"
-    query: "{Domain}QueryService"
-    repository: "{Domain}Repository"
-    template: "{Domain}Template"
+    # One set per entity (DEC-2026-12-10-21): the names are the entity's. The entity class itself carries the entity's
+    # own name with no suffix and sits here, in L2 (DEC-2026-12-11-02·04) — so a plain PascalCase name is a valid L2
+    # file name (an entity, or a plain result type an L2 service returns). plain_names tells the naming hook so: it
+    # warns in this layer only for a name that ends in another layer's role suffix.
+    plain_names: true
+    command: "{Entity}CommandService"
+    query: "{Entity}QueryService"
+    repository: "{Entity}Repository"
+    template: "{Entity}Template"
     # naming for DSLContext/SQL-only implementations (paired with the layer-rules L2 'separation of query-control concerns' rule, 2026-08-13)
     dsl_template: "{Domain}{Purpose}DSLTemplate"   # e.g. {Domain}QueryDSLTemplate, {Domain}ProvisionDSLTemplate, {Domain}RefreshDSLTemplate
     entity:
@@ -79,7 +87,7 @@ backend:
     examples:
       - "OrderCommandCompositeService.kt"
       - "OrderQueryCompositeService.kt"
-      - "EmissionManageCompositeService.kt"
+      - "PaymentRefundCompositeService.kt"
       - "OrderStatusListener.ts"
       - "OrderCleanupTask.ts"
 

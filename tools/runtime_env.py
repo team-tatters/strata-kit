@@ -342,8 +342,8 @@ def snippets(python: str, kit: str, vault: str | None, project: str, locale: str
          "3. `mcp.json` starts the knowledge-base MCP server with the same python (keep the plugin's registration if it has one)."),
         ("4. `launchd-environment.plist.xml` 의 EnvironmentVariables 를 librarian plist 에 넣고 `launchctl bootout`·`bootstrap` 으로 다시 올린다." if ko else
          "4. Put the EnvironmentVariables of `launchd-environment.plist.xml` into the librarian plist, then `launchctl bootout` and `bootstrap` it again."),
-        ("5. 확인: `python3 tools/doctor.py <project>` 의 runtime 항목이 비어야 한다." if ko else
-         "5. Check: the runtime items of `python3 tools/doctor.py <project>` should be gone."), ""])
+        ("5. 확인: `\"$STRATA_PYTHON\" \"$STRATA_KIT/tools/doctor.py\" <project>` 의 runtime 항목이 비어야 한다." if ko else
+         "5. Check: the runtime items of `\"$STRATA_PYTHON\" \"$STRATA_KIT/tools/doctor.py\" <project>` should be gone."), ""])
     return {"env.sh": env_sh, "claude-settings.json": json.dumps(settings, ensure_ascii=False, indent=2) + "\n",
             "mcp.json": json.dumps(mcp, ensure_ascii=False, indent=2) + "\n", "launchd-environment.plist.xml": plist,
             f"README.{locale}.md": readme}

@@ -25,7 +25,7 @@ core/docs/ko/methodology/agent-operations.md §5 Shared Session Ledger 의 기�
   append   <ledger> --actor A [--tool T] [--desc D] (--body YAML | --body-file F | stdin)
   read     <ledger> [--last N] [--actor A]
   close    <ledger> --next NEXT [--reason R]
-  validate <ledger>
+  validate <ledger | handoff>   (type: session 핸드오프는 핸드오프 규칙으로 — 미결 항목의 blocker·unblocked_by 필수)
 
 단일 writer: append/close = flock(LOCK_EX), read/validate = flock(LOCK_SH).
 배경: agent-operations §5.4(B3) — CLI 내부 flock 으로 동시 append 직렬화.
@@ -330,11 +330,122 @@ def cmd_close(args) -> int:
     return 0
 
 
+PENDING_KEYS = ("in_progress", "pending")   # 핸드오프 '진행 중' 절의 키, ledger 엔트리에 쓰는 이름 둘 다
+HANDOFF_FM = ["title", "type", "created", "project"]   # taxonomy 공통 필수 + session 의 project
+HANDOFF_FM_WARN = ["machine", "nodes"]                  # session required_fields 의 나머지 — 도입기라 경고
+
+
+def pending_problems(blocks) -> list[str]:
+    """rec.handoff.pending-has-blocker: 미결 항목마다 blocker 와 unblocked_by 가 비어 있지 않아야 한다.
+    blocks: (위치 표시, yaml 텍스트) — 파싱 실패는 호출자가 따로 알린다."""
+    out = []
+    for where, text in blocks:
+        try:
+            data = yaml.safe_load(text)
+        except yaml.YAMLError:
+            continue
+        if not isinstance(data, dict):
+            continue
+        for key in PENDING_KEYS:
+            items = data.get(key)
+            if not isinstance(items, list):
+                continue
+            for i, item in enumerate(items, 1):
+                label = (item.get("description") or item.get("task") or "") if isinstance(item, dict) else str(item)
+                missing = [f for f in ("blocker", "unblocked_by")
+                           if not (isinstance(item, dict) and str(item.get(f) or "").strip())]
+                if missing:
+                    out.append(f"{where}: 미결 {key}[{i}] '{str(label)[:40]}' 에 {'·'.join(missing)} 없음 "
+                               "— 막힌 이유와 풀리는 조건을 함께 적는다 (rec.handoff.pending-has-blocker)")
+    return out
+
+
+def is_handoff(fm: dict) -> bool:
+    """kb handoff 가 쓰는 세션 핸드오프 문서(type: session) — ledger 전용 필드(session_id·status·actors)가 없다."""
+    return fm.get("type") == "session" and "session_id" not in fm
+
+
+def deviation_problems(body: str) -> list[str]:
+    """The judgement section says what the agent decided without an instruction or did differently from it, each with
+    the instruction and why — or says there was none. Missing or empty is named; an item without why is named."""
+    from kb import records
+    blocks = records._yaml_blocks(body)
+    if "deviations" not in blocks:
+        return ["deviations 칸이 없다 — 판단 과정 절에 지시 없이 정한 것·지시와 다르게 한 것을 경위와 함께 적거나 deviations: \"없음\" (헌법 1.3.0)"]
+    d = blocks["deviations"]
+    if isinstance(d, str) and d.strip():
+        return []
+    if not d:
+        return ["deviations 가 비어 있다 — 항목을 적거나 deviations: \"없음\" 이라고 적는다 (헌법 1.3.0)"]
+    out = []
+    for i, item in enumerate(d if isinstance(d, list) else [d]):
+        if not isinstance(item, dict) or not str(item.get("what") or "").strip() or not str(item.get("why") or "").strip():
+            out.append(f"deviations[{i}] 에 what 과 why 가 함께 있어야 한다 — 무엇을 했고 왜 그렇게 판단했는지 (헌법 1.3.0)")
+    return out
+
+
+def validate_handoff(fm: dict, body: str) -> tuple[list[str], list[str]]:
+    errors, warns = [], []
+    for k in HANDOFF_FM:
+        if k not in fm:
+            errors.append(f"핸드오프 frontmatter 필수 필드 누락: {k}")
+    for k in HANDOFF_FM_WARN:
+        if k not in fm:
+            warns.append(f"핸드오프 frontmatter {k} 없음 (taxonomy session required_fields, 경고 등급)")
+    blocks = []
+    for n, m in enumerate(YAML_BLOCK_RE.finditer(body), 1):
+        try:
+            yaml.safe_load(m.group(1))
+        except yaml.YAMLError as ex:
+            errors.append(f"yaml 블록 {n}: 파싱 실패 ({ex})")
+        blocks.append((f"yaml 블록 {n}", m.group(1)))
+    errors += pending_problems(blocks)
+    try:   # DEC-2026-12-12-02: a claimed pass needs something the machine wrote (warning grade for now)
+        from kb import records
+        warns += records.handoff_problems(body)
+        carried = records._yaml_blocks(body).get("machine_records")
+        if isinstance(carried, dict) and not carried.get("deliveries"):
+            warns.append("machine_records: 이 세션 날짜에 헤더가 이 프로젝트로 전달된 기록이 없다 — 시작 훅이 다른 폴더에서 돌았거나 돌지 않았다")
+    except Exception as ex:
+        warns.append(f"기계 기록 대조를 하지 못함: {type(ex).__name__}: {ex}")
+    try:   # DEC-2026-12-13-03 (constitution 1.3.0): what the agent decided on its own or did differently, with why (warning grade)
+        warns += deviation_problems(body)
+    except Exception as ex:
+        warns.append(f"deviations 확인을 하지 못함: {type(ex).__name__}: {ex}")
+    try:   # DEC-2026-12-12-04: an order the session worked under carries what the session did (warning grade)
+        from kb import orders
+        vault = os.environ.get("STRATA_VAULT")
+        if not fm.get("orders") and not str(fm.get("orders_note") or "").strip():
+            warns.append("orders 가 비어 있고 orders_note 가 없다 — 오더 없이 한 일이면 까닭을 orders_note 에 적는다 (빠뜨린 것과 고른 것을 가른다)")
+        if vault and fm.get("orders") and fm.get("created"):
+            warns += orders.not_written_since(Path(vault).expanduser(), str(fm.get("project") or "") or None, fm.get("orders"), str(fm.get("created"))[:10])
+    except Exception as ex:
+        warns.append(f"오더 갱신 대조를 하지 못함: {type(ex).__name__}: {ex}")
+    if fm.get("next_session") in (None, "", "pending"):
+        warns.append(f"next_session 미지정({fm.get('next_session')}) — 닫기 전에 다음 세션 파일명 또는 none (§5.6)")
+    return errors, warns
+
+
 def cmd_validate(args) -> int:
     with locked(Path(args.ledger), exclusive=False) as f:
         text = f.read()
     fm, fm_raw, body = split_doc(text)
     errors, warns = [], []
+
+    if fm_raw is not None and is_handoff(fm):
+        errors, warns = validate_handoff(fm, body)
+        n_uncommitted = decision_gate(fm, getattr(args, "project_dir", None))
+        if n_uncommitted:
+            warns.append(f"미커밋 decision 레코드 {n_uncommitted}건 — 프로젝트 repo 커밋 필요 (handoff 게이트)")
+        for w in warns:
+            print(f"WARN: {w}", file=sys.stderr)
+        if errors:
+            for e in errors:
+                print(f"ERROR: {e}", file=sys.stderr)
+            print(f"❌ invalid 핸드오프 — {len(errors)} error, {len(warns)} warn", file=sys.stderr)
+            return 2
+        print(f"✅ valid 핸드오프 — {len(warns)} warn")
+        return 0
 
     if fm_raw is None:
         errors.append("frontmatter(--- ... ---) 없음")
@@ -369,6 +480,8 @@ def cmd_validate(args) -> int:
             if e["seq"] <= last_seq:
                 warns.append(f"{tag}: seq={e['seq']} 가 비단조 (advisory)")
             last_seq = e["seq"]
+
+    errors += pending_problems((f"[{e['actor']}] {e['ts']}", e["yaml"]) for e in ents if e["yaml"] is not None)
 
     # actor Core enum — 도구명-as-actor hard-fail (도구명은 actor 금지, tool 필드 사용)
     non_core = sorted({e["actor"] for e in ents if e["actor"] not in CORE_ROLES})
@@ -429,7 +542,8 @@ def main() -> int:
     pc.add_argument("--project-dir", help="미커밋 decision 레코드 게이트용 프로젝트 루트 (기본: cwd / $STRATA_PROJECTS/{project})")
     pc.set_defaults(fn=cmd_close)
 
-    pv = sub.add_parser("validate", help="포맷 검사 + 미커밋 decision 레코드 경고 (exit 2 if invalid)")
+    pv = sub.add_parser("validate", help="포맷 검사(ledger, 또는 type: session 핸드오프) + 미결 항목의 blocker·unblocked_by "
+                                         "+ 미커밋 decision 레코드 경고 (exit 2 if invalid)")
     pv.add_argument("ledger")
     pv.add_argument("--project-dir", help="미커밋 decision 레코드 게이트용 프로젝트 루트 (기본: cwd / $STRATA_PROJECTS/{project})")
     pv.set_defaults(fn=cmd_validate)

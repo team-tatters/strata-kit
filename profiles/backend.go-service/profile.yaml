@@ -14,7 +14,7 @@ profile:
     - go.mod
     languages:
     - go
-  layers: feature packages (internal/<domain>) with role files — store.go (L2 data access), command.go·query.go (L2 services), usecase.go (L3), http.go (Route)
+  layers: layer directories under internal/ with one package per concern — kit (L1), platform (LM1), dataservice/<concern> (L2), coordinate/<concern> (LM2), usecase/<concern> (L3), handler (Route)
   enforcement:
   - depguard
   - go vet

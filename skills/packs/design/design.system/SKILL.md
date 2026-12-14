@@ -27,7 +27,7 @@ skill:
   - rec.verify.evidence-not-impression
   allowed_tools:
   - read
-  - 'bash(scripts/lint_tokens.py, the project''s capture command, python3 -m kb skills next)'
+  - 'bash(scripts/lint_tokens.py, the project''s capture command, "$STRATA_PYTHON" "$STRATA_KIT/kb" skills next)'
   - write(design/system.md and design/checks.yaml, only with the person's words or text they approved)
   validation:
   - every finding names a screen and its state, a principle or a move, and a capture path or a script line
@@ -56,10 +56,10 @@ Before building or changing a screen of a desktop app, a native app or an agent 
 2. **Read the layers.** The values and moves in `system.md`, then `data/principles.md`, then the section of `data/platform.md` for each platform the screen ships to. Evidence: the platforms named.
 3. **Building — name it before the code.** Say which screen and states change, the job the screen is for, and the moves the change takes (tokens and ramp steps by name, the reveal-on-intent and state rules). A value the ramp does not have is not typed in: use the nearest step, or propose a new step to the person. Evidence: that list, in the task or the reply.
 4. **Capture.** Run the capture command in `checks.yaml` for the states the change touches (every state for a release). What that path cannot see — the native window, the menu bar — is looked at in the running app or asked of the person. Evidence: the capture paths.
-5. **Run the script.** `python3 <this skill>/scripts/lint_tokens.py <project>/.strata/design/checks.yaml`. Its lines go into the report unchanged. Evidence: its last line and exit code.
+5. **Run the script.** `"$STRATA_PYTHON" <this skill>/scripts/lint_tokens.py <project>/.strata/design/checks.yaml`. Its lines go into the report unchanged. Evidence: its last line and exit code.
 6. **Judge.** For each capture, against its baseline: the feeling first, then the screen and state, the principle it breaks, the move that fixes it, the value last. Severity is blocking, misleading, inconsistent or polish (`data/protocol.md`). A conflict between principles is put to the person as an exception. Evidence: the report table.
 7. **Write back, with the person.** A value, a new ramp step, an exception or a state worth capturing goes into `system.md` or `checks.yaml` only after the person accepts the wording. Evidence: the lines added.
-8. **Next.** `python3 -m kb skills next design.system`: strata.order when the findings become work, design.brief when a screen needs a direction and not a fix, strata.review, or nothing.
+8. **Next.** `"$STRATA_PYTHON" "$STRATA_KIT/kb" skills next design.system`: strata.order when the findings become work, design.brief when a screen needs a direction and not a fix, strata.review, or nothing.
 
 ## Rationalizations
 

@@ -1,0 +1,15 @@
+// Runs the strata-kit structure check (tools/strata/nestcheck.py) in the project's own test run, so the tests do not
+// pass while a violation is left. Installed by strata-kit tools/install_checks.py (profile backend.typescript-nest).
+// When it fails, change the design, not the check.
+import { spawnSync } from "child_process";
+import * as path from "path";
+
+describe("strata structure check", () => {
+  it("leaves no violation of the layer convention", () => {
+    const root = path.resolve(__dirname, "{{ROOT_FROM_TEST}}");
+    const r = spawnSync("python3", [path.join(root, "tools/strata/nestcheck.py"), root], { encoding: "utf8" });
+    if (r.error) throw r.error;
+    expect(r.stderr).toBe("");
+    expect(r.stdout.trim().split("\n").filter(Boolean)).toEqual([]);
+  });
+});

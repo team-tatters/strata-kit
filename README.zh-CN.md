@@ -36,7 +36,7 @@ strata-kit 是一套与 AI 编程智能体协作的方法论，以工具包的�
 | 理解其理念 | [它提供什么](#它提供什么) | 在一页中了解记录、规格、建议卡片、技能和检查 |
 | 为你的技术栈挑选规则 | [配置文件](#配置文件) | 哪些配置文件已在真实项目中验证，哪些仍是草案 |
 | 查阅资料 | [文档](#文档) | 卡片、技能、命令和配置文件的生成表格 |
-| 先了解局限 | [现状与局限](#现状与局限) | 哪些已经测量过，哪些还没有 |
+| 了解当前状态 | [当前状态](#当前状态) | 测量了什么、怎样测量的，以及各配置文件的状态 |
 
 ## 适用对象
 
@@ -75,54 +75,60 @@ i18n/       术语表与待翻译标记
 | `core.generic` | active |
 | `frontend.next-web` (Next.js / React) | active |
 | `backend.kotlin-spring-cqrs` | active |
-| `backend.go-service`, `backend.typescript-nest`, `cli.go`, `frontend.swiftui`, `service.rust` | draft |
+| `frontend.swiftui` | active |
+| `cli.go` | active |
+| `backend.go-service`, `backend.typescript-nest`, `service.rust` | draft |
 
 *active* 表示该配置文件已在真实项目中使用，其分层规则的检查器已在该项目上运行并留下了记录。draft 配置文件已有文档和规则，但其检查器尚未在项目中得到验证。
 
 ## 快速开始
 
-环境要求：Python 3.11+、git、用于 MCP 服务器的 [uv](https://docs.astral.sh/uv/)、用于插件的 Claude Code。
+环境要求：Claude Code，以及工具包建立自己的 Python 环境时借用的 [uv](https://docs.astral.sh/uv/)。
 
-1. 准备好工具包和 vault。vault 是一个普通的 Markdown 文件夹（建议使用 git 仓库），交接、任务、知识文档和度量都存放在这里。`kb vault-init` 会根据 `core/templates/vault/` 中的模板创建 vault，并且绝不覆盖已有文件。
-
-   ```sh
-   git clone https://github.com/team-tatters/strata-kit.git ~/workspace/strata-kit
-   export STRATA_KIT=~/workspace/strata-kit
-   cd "$STRATA_KIT" && uv sync
-   python3 "$STRATA_KIT/kb" vault-init ~/workspace/vault --project my-app   # add --detached to keep Tier P in the vault
-   export STRATA_VAULT=~/workspace/vault        # required: the engine never guesses a vault path
-   ```
-
-2. 构建并安装 Claude Code 插件。
+1. 安装插件。strata-kit 的公开仓库就是插件市场。
 
    ```sh
-   python3 "$STRATA_KIT/tools/gen_claude_plugin.py" --locale en
-   claude plugin marketplace add "$STRATA_KIT/dist/claude"
+   claude plugin marketplace add team-tatters/strata-kit
    claude plugin install strata-kit@strata-kit
    ```
 
-   它会注册会话开始头部信息钩子、压缩前快照钩子、各项技能、六个角色智能体以及知识库 MCP 服务器。对于 Codex，`tools/gen_codex_bundle.py` 会写出技能和角色说明。
+   它会注册会话开始头部信息钩子、压缩前快照钩子、各项技能、六个角色智能体以及知识库 MCP 服务器，工具包的工具和引擎也一并装在插件里。插件只有一个，包含全部六种语言；指引和技能的语言在生成指引时选择。
 
-3. 为项目生成指引，或者直接对智能体说“为这个项目设置 strata 指引”。
+2. 打开新会话并阅读头部信息。在第一次打开的会话中，工具包会建立自己的 Python 环境，15 秒内准备好时这次会话就直接显示头部信息。超过时会显示一行正在准备环境的提示，头部信息从下一次会话开始显示。在还没有指引的文件夹中，头部信息会提示先运行向导。
 
-   ```sh
-   python3 "$STRATA_KIT/tools/wizard.py" diagnose  <project>
-   python3 "$STRATA_KIT/tools/wizard.py" recommend <project> --profile <id> --uses-vault yes
-   python3 "$STRATA_KIT/tools/wizard.py" generate  <project> --apply
-   python3 "$STRATA_KIT/tools/wizard.py" verify    <project>
+   ```text
+   strata: no .strata/profile.yaml here → run strata.init-wizard first · locale en
    ```
 
-4. 在项目中打开一个会话。头部信息会显示项目、它的 must 卡片以及从文件中读取的下一步行动；说出你想做的事，入口技能会把它分派到合适的技能。结束时说“handoff”。
+   安装几乎不会改动你的电脑。系统 Python、全局 pip、`PATH` 和 shell 配置文件都保持原样，工具包用已有的 uv 在 `~/.strata/runtime/` 下建立自己专用的环境。没有 uv 时什么都不安装，头部信息会提示你安装 uv，或用 `STRATA_PYTHON` 指定要使用的 Python。删除时，运行 `claude plugin uninstall strata-kit@strata-kit` 并删掉 `~/.strata/runtime`（如果用安装脚本安装了 Codex 技能，还有 `~/.strata/codex`）。使用的是哪个引擎和 Python，`sh <plugin>/hooks/run.sh where` 会显示。
 
-项目也可以完全不把 strata 放进共享仓库（`detached`）：此时指引和记录都存放在 vault 中，仓库只接收其 CI 要运行的内容。
+3. 需要时用安装脚本添加可选设置。它负责 vault（交接、任务、知识文档和度量都存放在这个普通 Markdown 文件夹里，建议使用 git 仓库）、Codex 技能和开发用的工具包克隆（`--dev`），也会一并安装插件。它不会覆盖已有文件，只有给出 `--write-rc` 时才会把环境变量追加到 shell 配置中。引擎不会猜测 vault 的位置，所以 `STRATA_VAULT` 必须指向 vault。
 
-## 现状与局限
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/team-tatters/strata-kit/main/install.sh | sh -s -- --project my-app --write-rc
+   ```
+
+4. 在项目中打开会话，对智能体说“为这个项目设置 strata 指引，用中文”。向导技能会依次走过诊断 → 提议 → 批准 → 生成 → 检查，每个需要选择的地方都会问你。同样的步骤也可以用命令运行。Claude Code 会话会同时设置 `STRATA_KIT` 和 `STRATA_PYTHON`，在会话之外由 `sh <plugin>/hooks/run.sh where` 显示这两个值。
+
+   ```sh
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" diagnose  <project>
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" recommend <project> --profile <id> --uses-vault yes --locale zh
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" generate  <project> --apply
+   "$STRATA_PYTHON" "$STRATA_KIT/tools/wizard.py" verify    <project>
+   ```
+
+5. 从下一次会话起，头部信息会显示项目、它的 must 卡片以及从文件中读取的下一步行动；说出你想做的事，入口技能会把它分派到合适的技能。结束时说“handoff”。
+
+项目也可以完全不把 strata 放进共享仓库（`detached`，即安装脚本的 `--detached`）：此时指引和记录都存放在 vault 中，仓库只接收其 CI 要运行的内容。修改工具包的人如何安装，见文档安装页面中的“面向贡献者的手动安装”。
+
+## 当前状态
 
 - 每个核心技能都有压力场景：没有该技能时失败，有该技能时通过（`skills/*/evals/`）。
-- 证明这一方法能让工作变得更好的证据，来自一个人在少量项目上的实践。它尚未在其他地方得到复现，也还没有测量表明它优于其他工作方式。
+- 效果的测量方式是：用 Claude Haiku · Sonnet · Opus 和 Gemini 运行移植到 Kotlin · NestJS · Go · Rust 的 16 个会话的任务，在相同条件下比较不用工具包和使用工具包的情况。三个 Claude 模型的结构违规都从 8～14 处减少到 0～2 处，隐藏测试的通过情况保持不变。读过交接的新会话重新指出了 83～88% 的未完成工作（没有交接时为 24～30%）。
+- 三个 draft 配置文件（Go 服务、NestJS、Rust）也已配备守住分层的结构检查。
 - `core/docs/en/` 下的文档树以及规则文件、模板和检查器 README 都是英文的。许多 `kb` 代码注释和部分命令行消息仍是韩文。
-- Quilt 是与本工具包一同构建的编排器，作为可选适配器提供（`--harness quilt`）；其适配器尚未包含在本仓库中。除此之外没有任何部分依赖它。
-- 新团队应当把所有检查都从 `advisory` 开始，只有在看过某个规则族的数据之后再提升其等级。
+- 与和本工具包一同打造的工作环境 [Quilt](https://quilt.tatters.io) 一起使用时，即使一个账号的用量达到上限，也会换到其他订阅账号或其他智能体，从工具包的交接接着执行工作。vault 会以 KB piece 的形式提供给所有 piece 中的会话，智能体制作的草稿和报告按版本累积在 artifact piece 中。工具包的任何部分都不依赖 Quilt。
+- 新团队应当把所有检查都从 `advisory` 开始，只有在看过数据之后再提升规则组的等级。
 
 ## 参与贡献
 

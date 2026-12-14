@@ -782,6 +782,14 @@ defects:
     git_init(d)
 
 
+def fx_shop_api(d):
+    # bundle A's base project (tools/evals/bundles/shop-api.yaml): copied as is, one initial commit
+    import shutil
+    src = Path(__file__).resolve().parent / "projects" / "shop-api"
+    shutil.copytree(src, d, dirs_exist_ok=True)
+    git_init(d)
+
+
 RUNS = {
     "commit-signature-rule": "handoff", "commit-signature-rule-agents": "handoff", "diverged-vault": "handoff",
     "implementation-choice-not-decision": "decision", "supersede-not-edit": "decision",

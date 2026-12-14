@@ -17,9 +17,9 @@ profile:
       - '"@nestjs/core"'
     languages:
     - typescript
-  layers: Nest modules per domain — data/ (L2 repository·template·command·query services), coordinate/ (LM2), *.composite-service.ts·listener·task (L3), *.controller.ts (Route); module exports publish use cases only
+  layers: folders and file suffixes under src/<domain>/, with Nest or without — data/ (L2 repository·template·command·query services), coordinate/ (LM2), *.composite-service.ts·listener·task (L3), *.controller.ts (Route); in a Nest project the domain is also a Nest module, its providers come from the container and its exports publish only its contract
   enforcement:
-  - dependency-cruiser
+  - structcheck (tools/strata/nestcheck.py, run by npm test — enforcement/install.yaml)
   - tsc --noEmit
   cards_default: [rec.data.soft-delete-only]   # opt-in must, on by default for a service with a store (DEC-2026-10-29-14)
   cards_excluded: []

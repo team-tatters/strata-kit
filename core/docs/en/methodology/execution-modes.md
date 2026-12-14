@@ -121,7 +121,7 @@ Worker tasks state the **reasoning tier** they run at. Write a tier, not a concr
 | **standard** | Following an existing pattern, single-layer CRUD, tests, documentation | Low | REST Docs, adding a QueryService, KB documents |
 | **light** | Document search, rule lookup, simple summaries | Lowest | KB search, handoff summaries |
 
-> **The tier → model mapping is the responsibility of the tool adapter, not of Core.** (Adapter example — Claude: `deep→Opus`, `standard→Sonnet`, `light→Haiku`. This mapping belongs to the adapter context and is not a Core rule.)
+> **The tier → model mapping is the responsibility of the tool adapter, not of Core.** The Claude adapter keeps its mapping table in one place: `MODEL_TIERS` in `tools/gen_claude_plugin.py`. With `model_tiers: on` in the project's profile manifest (`.strata/profile.yaml`; wizard `recommend --model-tiers on`), the wizard puts that table and the dispatch rules into CLAUDE.md. It is off by default (DEC-2026-12-09-15). This mapping belongs to the adapter context and is not a Core rule.
 
 ### Model selection decision tree
 

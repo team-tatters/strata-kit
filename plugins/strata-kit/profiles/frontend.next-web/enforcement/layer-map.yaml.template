@@ -1,0 +1,59 @@
+# .strata/layer-map.yaml — brownfield mapping template for a web app (web variant: Next.js, or React without Next)
+#
+# Semantics: profiles/frontend.next-web/enforcement/depcruise-layers.core.cjs.template and the edit hook — mappings are
+#            matched as substrings from the top; the first match gives the layer. A layer starting with _ is skipped.
+#            Specific paths above, broad paths below. A {Route}Page that assembles Sections is Route_Surface wherever it
+#            sits — put its mapping before the Feature_Block one.
+# Placement: embedded projects use the repo's .strata/, detached ones use vault projects/{n}/strata/.
+# Rules:     $STRATA_KIT/core/rules/layer-rules.yaml → frontend.variants.web · explanation: $STRATA_KIT/core/docs/en/architecture/frontend-web.md
+# Binding:   $STRATA_KIT/profiles/frontend.next-web/docs/en/frontend-react.md, frontend-next.md
+#
+# Classify by role, not by folder name (files stay where they are):
+#   tokens, pure functions, constants, primitive types       → Foundation
+#   DTOs, schemas, API ports, query key factories ({domain}.keys.ts) → Contract
+#   server-state hooks, mutations, client stores, transport adapters → DataState (isolated by domain)
+#   design-system primitives bound to tokens                 → Primitive_UI
+#   {Domain}{Purpose}View — props only                        → Semantic_Component
+#   {UseCase}Section / Panel / Dialog / Table — owns its use case state → Feature_Block (domain = segment after feature_root)
+#   app/**/page.tsx · layout.tsx, router config, {Route}Page  → Route_Surface (server-side prefetch only, DEC-2026-12-09-12)
+#   global providers, navigation, app layout                 → App_Shell
+
+variant: web
+feature_root: "src/features/"          # Feature Block domain root. A mapping's domain: takes precedence
+
+zones:
+  legacy: []                            # paths frozen as legacy (checked with the baseline only)
+
+mappings:
+  # ── Foundation ──
+  - { path: "src/foundation/",                 layer: "Foundation" }
+  - { path: "src/styles/tokens",               layer: "Foundation" }
+  # ── Contract ──
+  - { path: ".keys.ts",                        layer: "Contract" }
+  - { path: "src/contracts/",                  layer: "Contract" }
+  # ── DataState (isolated by domain) ──
+  - { path: "src/data-state/orders/",          layer: "DataState", domain: "orders" }
+  - { path: "src/data-state/",                 layer: "DataState" }
+  # ── Primitive UI ──
+  - { path: "src/ui/primitives/",              layer: "Primitive_UI" }
+  # ── Semantic Component ──
+  - { path: "src/ui/semantic/",                layer: "Semantic_Component" }
+  # ── Route Surface — {Route}Page before the Feature_Block mapping ──
+  - { path: "Page.tsx",                        layer: "Route_Surface" }
+  - { path: "src/app/",                        layer: "Route_Surface" }      # Next.js App Router (page.tsx, layout.tsx)
+  - { path: "src/routes/",                     layer: "Route_Surface" }      # React without Next: router config and screen entries
+  # ── Feature Block ──
+  - { path: "src/features/",                   layer: "Feature_Block" }
+  # ── App Shell ──
+  - { path: "src/app-shell/",                  layer: "App_Shell" }
+  # ── Not checked ──
+  - { path: "/__tests__/",                     layer: "_test" }
+  - { path: ".stories.",                       layer: "_test" }
+
+exceptions: []
+#  - id: "EX-2026-01-01-01"
+#    decision: "DEC-2026-01-01-01"
+#    from_path: "src/ui/semantic/OrderCard"
+#    to_layer: "DataState"
+#    reason: "until the card takes its data as props"
+#    status: "active"

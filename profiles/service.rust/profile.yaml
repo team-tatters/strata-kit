@@ -14,10 +14,10 @@ profile:
     - Cargo.toml
     languages:
     - rust
-  layers: Cargo workspace crates — kit (L1), domain (L1 domain + ports), infra (LM1 + L2 data access), app (L2 services, LM2, L3), api (Route); app must not depend on infra
+  layers: module path, in a single crate or a workspace — kit (L1), domain (L1 domain + ports), infra (LM1 + L2 data access), app (L2 services, LM2, L3), api (Route); top-level modules of a single crate, crates of the same names in a Cargo workspace; app must not use infra
   enforcement:
   - cargo fmt --check
-  - cargo clippy -D warnings
+  - cargo clippy --no-deps -- -D warnings
   - cargo test
   cards_default: []
   cards_excluded: []

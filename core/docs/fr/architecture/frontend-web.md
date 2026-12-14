@@ -22,7 +22,7 @@ Le `can_reference` du tableau ci-dessous est la source of truth ; les référenc
 | Primitive UI | Foundation |
 | Semantic Component | Foundation, Contract, Primitive UI |
 | Feature Block | Foundation, Contract, DataState, Primitive UI, Semantic Component |
-| Route Surface | Foundation, Contract, Feature Block, App Shell |
+| Route Surface | Foundation, Contract, DataState (préchargement côté serveur uniquement), Feature Block, App Shell |
 | App Shell | Foundation, Contract, DataState, Primitive UI, Semantic Component |
 
 ## Variants
@@ -114,7 +114,7 @@ Prend en charge le point d'entrée par URL, les route params, la frontière de p
 **Règles :**
 - Place des Feature Block — en principe une seule Section. S'il y en a deux ou plus, on ajoute un composant d'assemblage `{RouteName}Page`. Ce composant d'assemblage est une Route Surface où qu'il se trouve (routes ou features) — dans le layer-map, placez son mapping avant celui de Feature Block.
 - Ne s'exporte pas comme UI réutilisable.
-- Les appels directs à transport sont interdits. Les appels aux hooks de DataState le sont aussi — DataState ne figure pas dans `can_reference`.
+- Les appels directs à transport sont interdits. DataState ne sert qu'au préchargement côté serveur — on appelle `queryClient.prefetchQuery` avec la fabrique de clés et les options de requête de DataState, puis on transmet le résultat par `HydrationBoundary`. Les hooks DataState client (`use…Query`, `use…Mutation`) et les appels de mutation sont interdits, et la règle de diff `no-client-datastate-in-route` contrôle les nouvelles lignes (DEC-2026-12-09-12).
 
 Les règles de fichiers propres à chaque routeur sont définies dans la convention du framework, et non dans Core.
 

@@ -8,7 +8,7 @@ profile:
     zh: 前端：SwiftUI 应用
     es: 'Frontend: aplicación SwiftUI'
     fr: 'Frontend : application SwiftUI'
-  status: draft
+  status: active
   detect:
     any_files:
     - Package.swift

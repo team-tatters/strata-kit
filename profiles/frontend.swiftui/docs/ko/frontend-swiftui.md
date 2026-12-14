@@ -23,8 +23,8 @@ SwiftUI 는 Core 의 필수 전제가 아니다. Core 는 "어떤 책임이 어�
 |---|---|---|---|
 | Foundation | 토큰 enum(`Color`·`Font`·spacing), 순수 `Shape`, 상수 enum, 시간대 같은 순수 유틸 | `enum {Name}Tokens` · `static let` 만 | `ObservableObject`, I/O, `UserDefaults`, 뷰 |
 | Contract | `Codable` 모델·DTO, 화면 상태 값 `{Name}UiState`, 순수 계산 규칙(`enum` + `static func`), 딥링크 파서, 포트 프로토콜 | 값 타입 · `import Foundation` 만 | SwiftUI import, 색·아이콘 같은 **표시 속성**, **`ViewModel` 이라는 이름**(모바일에선 상태 소유자를 뜻한다) |
-| DataState | `Store`(메인 액터 상태 소유자) + `Repository`/`Service`/`Session`(격리된 I/O) | `@MainActor final class {Name}Store: ObservableObject` · `actor {Name}Repository` | 뷰 렌더링, 다른 도메인 Store 직접 참조 |
-| Primitive UI | 디자인 시스템 패키지의 도메인 무지 뷰 (Button·Chip·Row·TabBar) | `public struct {Name}: View` · 축(variant·intent·size) props · **반드시 별도 패키지** | 도메인 모델, Store |
+| DataState | `Store`(메인 액터 상태 소유자) + `Repository`/`Service`/`Session`(격리된 I/O) | `@MainActor @Observable final class {Name}Store` · `{Name}Repository`(목표: `actor`) | 뷰 렌더링, 다른 도메인 Store 직접 참조 |
+| Primitive UI | 디자인 시스템 패키지의 도메인 무지 뷰 (Button·Chip·Row·TabBar) | `public struct {Name}: View` · 축(variant·intent·size) props · 패키지가 있으면 디자인 시스템이 첫째 패키지(DEC-2026-12-11-10) | 도메인 모델, Store |
 | Semantic Component | props/UiState 만 받아 그리는 의미 있는 뷰 — 차트·무대·헤더·빈 상태, 모델의 표시 속성 확장 | `struct {Domain}{Purpose}View: View` · `{Model}+Style.swift` · `@EnvironmentObject` 0 | Store 접근, `@StateObject` |
 | Feature Block | 화면 조각의 상태 소유자 — `@StateObject`/`@EnvironmentObject` 로 Store 를 쥐고 아래로 props 전파 | `struct {UseCase}View` · `{UseCase}Sheet` · 도메인 트리 `today/mood` | 형제 도메인 Feature 참조, 내비게이션 그래프 소유 |
 | Route Surface | `TabView`·`NavigationStack` 진입점, `navigationDestination`, 탭 선택, 딥링크 해석 | `MainTabView` · `{Flow}Flow` | Store **생성·참조**(주입은 App Shell), 재사용 UI export |
@@ -57,8 +57,8 @@ Features/Activity/ActivityView.swift    domain: activity     ← today 와 형�
 
 ## 상태 소유와 관찰 모델
 
-- 기본은 `ObservableObject` + `@Published` + `@MainActor`. Store 는 클래스, 모델은 구조체.
-- `@Observable`(Observation 프레임워크)은 **배포 타깃이 iOS 17 / watchOS 10 이상일 때만** 쓴다. 두 모델은 프로퍼티 래퍼가 다르고(`@StateObject` ↔ `@State`) 갱신 단위가 달라 혼용하면 초기화 시점이 어긋난다 — 한 프로젝트는 한 모델만 쓴다. ([Apple: Observation](https://developer.apple.com/documentation/observation), [Squires: not a drop-in replacement](https://www.jessesquires.com/blog/2024/09/09/swift-observable-macro/))
+- 배포 타깃이 iOS 17 / macOS 14 / watchOS 10 이상이면 기본은 `@Observable` + `@MainActor` 다([Apple: 이전 안내](https://developer.apple.com/documentation/swiftui/migrating-from-the-observable-object-protocol-to-the-observable-macro)). 그보다 낮은 타깃을 지원하면 `ObservableObject` + `@Published` + `@MainActor`. Store 는 클래스, 모델은 구조체. 프로젝트가 다른 쪽으로 정했으면 그 결정을 프로젝트 제약으로 남기고, 그것이 키트 기본보다 우선한다(DEC-2026-12-09-12).
+- 두 모델을 섞지 않는다. 두 모델은 프로퍼티 래퍼가 다르고(`@StateObject` ↔ `@State`) 갱신 단위가 달라 혼용하면 초기화 시점이 어긋난다 — 한 프로젝트는 한 모델만 쓴다. ([Apple: Observation](https://developer.apple.com/documentation/observation), [Squires: not a drop-in replacement](https://www.jessesquires.com/blog/2024/09/09/swift-observable-macro/))
 - Store 는 자기 도메인만 안다. 두 Store 를 엮는 조립은 Feature Block 이 한다. Store 가 다른 Store 를 참조하면 DataState 도메인 교차 참조 위반이다.
 - 영속은 Store/Repository 안에서 끝낸다. `UserDefaults.standard`·파일 I/O 가 뷰나 Contract 에 나타나면 위반이다.
 

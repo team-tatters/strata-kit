@@ -84,7 +84,7 @@ class SnapshotTest(unittest.TestCase):
         stdin = io.StringIO(json.dumps({"session_id": sid, "hook_event_name": "PreCompact", "cwd": cwd or str(self.root)}))
         out = io.StringIO()
         with mock.patch("sys.stdin", stdin), mock.patch("os.getcwd", return_value=str(self.root)), redirect_stdout(out):
-            rc = pre_compact_snapshot.main()
+            rc = pre_compact_snapshot.main([])
         return rc, (self.root / ".strata" / "local" / "last-compaction.yaml").read_text(encoding="utf-8")
 
     def test_snapshot_points_at_this_session_twice(self):
@@ -110,10 +110,23 @@ class SnapshotTest(unittest.TestCase):
         other = Path(self.tmp.name) / "plain" / "sub"; other.mkdir(parents=True)
         stdin = io.StringIO(json.dumps({"session_id": SID, "hook_event_name": "PreCompact", "cwd": str(other)}))
         with mock.patch("sys.stdin", stdin), redirect_stdout(io.StringIO()):
-            self.assertEqual(pre_compact_snapshot.main(), 0)
+            self.assertEqual(pre_compact_snapshot.main([]), 0)
         self.assertFalse((other / ".strata").exists())
         self.assertFalse((other.parent / ".strata").exists())
 
+
+    def test_help_prints_usage_and_writes_nothing(self):
+        # `kb pre-compact --help` used to take a snapshot instead of printing help
+        import subprocess, sys
+        kb = Path(__file__).resolve().parents[1]
+        for flag in ("--help", "-h"):
+            r = subprocess.run([sys.executable, str(kb), "pre-compact", flag], cwd=self.root, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("usage: kb pre-compact", r.stdout)
+            self.assertFalse((self.root / ".strata" / "local" / "last-compaction.yaml").exists())
+        bad = subprocess.run([sys.executable, str(kb), "pre-compact", "--bogus"], cwd=self.root, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        self.assertEqual(bad.returncode, 2)
+        self.assertFalse((self.root / ".strata" / "local" / "last-compaction.yaml").exists())
 
 if __name__ == "__main__":
     unittest.main()

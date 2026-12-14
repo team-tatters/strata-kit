@@ -1,0 +1,20 @@
+package {{BASE_PACKAGE}}.architecture
+
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/**
+ * Runs the structure check of the profile's convention (layers, references, names) as part of the test run, so the
+ * tests do not pass while a violation is left. The check is tools/strata/structcheck.py (Python 3, no dependency).
+ * Fix the design, not the checker. Installed by strata-kit tools/install_checks.py, choice `structcheck`.
+ */
+class StrataStructureTest {
+    @Test
+    fun codeFollowsTheLayerRules() {
+        val p = ProcessBuilder("python3", "tools/strata/structcheck.py", ".")
+            .directory(File(".").absoluteFile).redirectErrorStream(true).start()
+        val out = p.inputStream.bufferedReader().readText()
+        assertEquals(0, p.waitFor(), "structure check failed:\n$out")
+    }
+}

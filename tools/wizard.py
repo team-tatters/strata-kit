@@ -6,12 +6,14 @@ Subcommands — each prints its result and writes nothing unless --apply (into <
                                            (writes diagnosis.yaml)
   recommend <project> --profile <id>       build a proposal: must cards + profile should cards (+ waivers)
             [--waive card=reason ...] [--locale xx] [--domain work|personal] [--apply|--out DIR]
+            [--model-tiers on|off]         Claude Code: subagents get a model by reasoning tier (manifest model_tiers;
+                                           default off, DEC-2026-12-09-15)
                                            (writes proposal.yaml; an approved proposal.yaml is never replaced —
                                            the new one goes to proposal.next.yaml for the person to review)
   generate  <project> [--apply|--out DIR]  write adapters listed in the approved .strata/kit/proposal.yaml
   verify    <project>                      budget, revision headers, registry, trigger samples (read-only)
 
-Previous answers (opt-in adoption, facts) are read from the last proposal: for a detached project the vault's Tier P
+Previous answers (domain, locale, opt-in adoption, facts) are read from the last proposal: for a detached project the vault's Tier P
 kit/proposal.yaml first (the repo copy can be stale), then <project>/.strata/kit/proposal.yaml. An answer given on the
 command line wins. The kit root is this file's grandparent unless --kit is given.
 """
@@ -26,8 +28,8 @@ except ImportError:  # pragma: no cover
 
 KIT = Path(__file__).resolve().parents[1]
 LOCALES = ["en", "ko", "ja", "zh", "es", "fr"]
-LOADED_BUDGET_BYTES = 14 * 1024   # total incl. inherited guidance — lower only, raising needs a decision (DEC-2026-10-29-07)
-BUDGET_BYTES = 12 * 1024          # CB-1: always-loaded set (AGENTS.md + CLAUDE.md); diagnose also counts a legacy embedded T0 (registry, decisions index)
+LOADED_BUDGET_BYTES = 27 * 1024   # total incl. inherited guidance — 14 KB → 18 KB (DEC-2026-12-10-20: the convention is written in full) → 22 KB (DEC-2026-12-11-03: it carries a code example) → 27 KB (DEC-2026-12-11-11: the conventions say the vessel, the modules and the existing-code cases)
+BUDGET_BYTES = 25 * 1024          # 20 KB → 25 KB (DEC-2026-12-11-11). CB-1: always-loaded set (AGENTS.md + CLAUDE.md); diagnose also counts a legacy embedded T0 (registry, decisions index)
 LAYER_EXAMPLES = 2                 # paths shown per layer in AGENTS.md; the full map is linked (file-granular maps run long)
 REGISTRY_SUMMARY_BYTES = 2 * 1024  # the constraint summary rendered into AGENTS.md (the full registry is linked)
 LAYER_MAP_LINES = 30
@@ -78,6 +80,9 @@ def kit_revision(kit: Path) -> str:
     try:
         rev = subprocess.run(["git", "-C", str(kit), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True).stdout.strip()
         dirty = subprocess.run(["git", "-C", str(kit), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
+        if not rev:   # an installed plugin is no clone: its README stamp names the revision it was built from
+            m = re.search(r"core_revision:\s*(\S+)", (kit / "README.md").read_text(encoding="utf-8").split("\n", 1)[0]) if (kit / "README.md").is_file() else None
+            if m: return m.group(1) + " (plugin)"
         return (rev or "unborn") + ("+dirty" if dirty else "")
     except Exception:
         return "unknown"
@@ -197,6 +202,65 @@ ADOPT_Q = {"en": "Adopt “{title}” as a must card in this project? {claim}", 
 ENFORCE_FAMILIES = ("layers", "naming", "rules", "coverage", "links", "stages")   # coverage·links: DEC-2026-10-30-01, stages: DEC-2026-11-01-18   # rule families a project grades (DEC-2026-10-29-17); others may be added
 ENFORCE_GRADES = ("advisory", "default", "block")
 
+# Reasoning tier → model routing on Claude Code (DEC-2026-12-09-15): a profile manifest field, off unless the person turns
+# it on (recommend --model-tiers on). Off writes nothing new anywhere; on adds the field to the manifest and the Claude
+# adapter's table (gen_claude_plugin.MODEL_TIERS) with the dispatch rules to CLAUDE.md.
+MODEL_TIERS_KEY = "model_tiers"
+# Order 2026.12.10-01 (DEC-2026-12-10-01·03·06·07·08): the kit revision that came out of the effect measurement, part by
+# part, so that a measurement can turn one part off. Off unless the manifest or the proposal lists parts.
+# assume_proceed is for runs with nobody there and is never turned on by default (DEC-2026-12-12-03).
+#   conventions       the profile's convention body goes into AGENTS.md in full; it replaces the layer and naming lines
+#   applicable_musts  a must card with applies_fact is left out of the entry view where the fact is false
+#   assume_proceed    the confirm card's line becomes: write the assumption down and proceed; ask only before hard-to-undo actions
+#   carryover         the next session reads one carry-over summary, rewritten at every handoff
+#   size_proposal     the first reply carries one line: task size, why, the procedure, whether design comes first
+REVISION_KEY = "revision"
+# The entry skill can be left out (manifest `entry_skill: off`, recommend --entry-skill off): for runs with nobody
+# there, once the orders are in the guidance itself. Whether the skill then still earns its 8 KB per session is being
+# measured (order 2026.12.10-01); on unless said off.
+ENTRY_SKILL_KEY = "entry_skill"
+
+
+def entry_on(v) -> bool:
+    return str(v).lower() not in ("off", "false", "no")
+REVISION_PARTS = ("conventions", "applicable_musts", "assume_proceed", "carryover", "size_proposal")
+# Named only, never part of `all` (DEC-2026-12-13-01 — for measurement):
+#   running_order     a session with nobody there keeps one order per run and adds its task to it: the plan line when the
+#                     work starts, the result and what differed when it ends
+REVISION_EXTRA = ("running_order",)
+CONVENTION_REPLACES = ("rec.architecture.no-layer-violation", "rec.naming.follow-convention")
+CONVENTION_MAX_LINES = 50    # the body a profile injects (DEC-2026-12-10-01)
+AGENTS_MAX_LINES = 80        # the generated AGENTS.md under the revision: a guide to stay near, not a limit to trim to (DEC-2026-12-10-15); the byte budget is the gate
+
+
+def revision_parts(v) -> list[str]:
+    """The revision parts that are on, in REVISION_PARTS order: a list, a comma string, all/on/True, none/off/None."""
+    if v in (None, False, "", "none", "off"): return []
+    if v is True or v in ("all", "on"): return list(REVISION_PARTS)
+    names = [x.strip() for x in v.split(",")] if isinstance(v, str) else [str(x) for x in v]
+    known = REVISION_PARTS + REVISION_EXTRA
+    bad = [n for n in names if n and n not in known]
+    if bad: raise SystemExit(f"unknown revision part: {', '.join(bad)} (one of {', '.join(known)}, or all, none)")
+    return [x for x in known if x in names]
+
+
+def convention_body(kit: Path, profile_id: str, locale: str) -> list[str] | None:
+    """The profile's convention as it is injected: profiles/<id>/convention.<locale>.md, else convention.md."""
+    for name in (f"convention.{locale}.md", "convention.md"):
+        f = kit / "profiles" / profile_id / name
+        if f.is_file(): return f.read_text(encoding="utf-8").strip().splitlines()
+    return None
+
+
+def tiers_on(v) -> bool:
+    """A manifest or proposal value that turns tier routing on: `on` (YAML reads it as true), true, yes."""
+    return v is True or str(v).strip().lower() in ("on", "true", "yes")
+
+
+def _tiers_said_off(manifest: dict | None, prev: dict | None) -> bool:
+    """True when the manifest or the last proposal says model tiers off in so many words (a missing field says nothing)."""
+    return any(str((d or {}).get(MODEL_TIERS_KEY)).lower() in ("off", "false", "no") for d in (manifest, prev) if (d or {}).get(MODEL_TIERS_KEY) is not None)
+
 
 def previous_proposal(project: Path) -> tuple[Path | None, dict]:
     """The last proposal a person answered: a detached project's vault copy (Tier P kit/proposal.yaml) first — the repo
@@ -220,6 +284,29 @@ def previous_answers(project: Path) -> tuple[dict, str | None]:
         if isinstance(a, dict) and a.get("id") and a.get("answered"):
             out[a["id"]] = True if a.get("adopted") else (False, a.get("declined_reason"))
     return out, (show_path(path) if path else None)
+
+
+def active_locale(project: Path) -> tuple[str, str]:
+    """(locale, where it came from) for the session: STRATA_LOCALE, else the project's last proposal (the wizard's
+    --locale), else `locale:` in ~/.strata/config.yaml (STRATA_USER_CONFIG overrides the path), else en. The plugin's
+    skills read their localized body by this value (DEC-2026-12-09-08)."""
+    env = os.environ.get("STRATA_LOCALE")
+    if env in LOCALES:
+        return env, "STRATA_LOCALE"
+    try:
+        path, prev = previous_proposal(project)
+    except Exception:
+        path, prev = None, {}
+    if prev.get("locale") in LOCALES:
+        return prev["locale"], "proposal"
+    p = Path(os.environ.get("STRATA_USER_CONFIG") or Path.home() / ".strata" / "config.yaml")
+    try:
+        loc = (load_yaml(p) or {}).get("locale") if p.is_file() else None
+    except Exception:
+        loc = None
+    if loc in LOCALES:
+        return loc, "user config"
+    return "en", "default"
 
 
 def interview_answers(project: Path, given: dict | None = None) -> dict:
@@ -269,16 +356,34 @@ def project_facts(project: Path, domain: str, given: dict | None = None) -> dict
     facts = {"uses_vault": prev.get("uses_vault", bool(v and v.is_dir())), "uses_quilt": prev.get("uses_quilt", False)}
     facts.update({k: bool(x) for k, x in (given or {}).items() if x is not None})
     facts["domain_work"] = domain == "work"
+    # DEC-2026-12-10-03: whether the project deploys anywhere — the answer, else the last one, else work projects do
+    if "deploys" not in facts: facts["deploys"] = bool(prev.get("deploys", domain == "work"))
     return facts
 
 
-def recommend(project: Path, kit: Path, profile_id: str, waivers: dict, locale: str, domain: str,
+def recommend(project: Path, kit: Path, profile_id: str, waivers: dict, locale: str | None, domain: str | None,
               answers: dict | None = None, enforcement: dict | None = None, facts: dict | None = None,
-              interview: dict | None = None) -> dict:
-    """answers: {card id: True | False | (False, reason)} for opt-in must cards (--adopt / --decline id=reason);
+              interview: dict | None = None, model_tiers: bool | None = None, revision=None, entry_skill: bool | None = None) -> dict:
+    """revision: the revision parts to turn on (--revision all|none|a,b); not given, the manifest's, then the last
+    proposal's, else none.
+    model_tiers: turn tier → model routing on or off (--model-tiers); not given, the manifest's field, then the last
+    proposal's, else off.
+    answers: {card id: True | False | (False, reason)} for opt-in must cards (--adopt / --decline id=reason);
     unanswered ones default to the user's adopt list, then the profile's cards_default, then the card's default_when
     fact, else off. Conditional must cards load whenever their condition fact holds, without a question."""
     answers = answers or {}
+    domain_from = None
+    if domain is None:   # not given now: the last proposal's answer, like the other answers (default work)
+        prev_path, prev = previous_proposal(project)
+        domain = prev.get("domain") if prev.get("domain") in ("work", "personal") else None
+        domain_from = f"previous proposal {prev_path}" if domain else None
+        domain = domain or "work"
+    locale_from = None
+    if locale is None:   # the same for the language of the guidance (default en)
+        prev_path, prev = previous_proposal(project)
+        locale = prev.get("locale") if prev.get("locale") in LOCALES else None
+        locale_from = f"previous proposal {prev_path}" if locale else None
+        locale = locale or "en"
     carried, carried_from = previous_answers(project)
     given_ids = set(answers)
     answers = {**{k: v for k, v in carried.items() if k not in given_ids}, **answers}
@@ -329,15 +434,25 @@ def recommend(project: Path, kit: Path, profile_id: str, waivers: dict, locale: 
     tier_now = tier_of(project)
     old = load_yaml((tier_now.root if tier_now else project / ".strata") / "profile.yaml") if ((tier_now.root if tier_now else project / ".strata") / "profile.yaml").is_file() else {}
     grades = {**((old or {}).get("enforcement") or {}), **(enforcement or {})}
+    tiers_given = model_tiers is not None
+    if model_tiers is None:
+        model_tiers = tiers_on((old or {}).get(MODEL_TIERS_KEY)) or tiers_on(previous_proposal(project)[1].get(MODEL_TIERS_KEY))
+    parts = revision_parts(revision if revision is not None
+                           else (old or {}).get(REVISION_KEY) or previous_proposal(project)[1].get(REVISION_KEY))
+    # DEC-2026-12-10-11: tier → model routing is on by default — for now where the revision is on, everywhere once the
+    # amendment that closes order 2026.12.10-01 turns the revision on; `model_tiers: off` in the manifest or --model-tiers off keeps it off
+    if parts and not tiers_given and not _tiers_said_off(old, previous_proposal(project)[1]): model_tiers = True
     for fam, g in grades.items():
         if g not in ENFORCE_GRADES: problems.append(f"enforcement {fam}: unknown grade {g} (one of {', '.join(ENFORCE_GRADES)})")
     pushback = [{"card": cid, "note": reason} for cid, reason in waivers.items() if cid in const.get("articles", [])]
     said = interview_answers(project, interview)
     runtime = runtime_section(project, kit, said, locale)
     return {
-        "project": project.name, "domain": domain, "profile": profile_id, "locale": locale,
+        "project": project.name, "domain": domain, **({"domain_from": domain_from} if domain_from else {}),
+        "profile": profile_id, "locale": locale, **({"locale_from": locale_from} if locale_from else {}),
         "kit_revision": kit_revision(kit), "constitution_version": const.get("version"),
-        "facts": facts, "answers": said, "runtime": runtime, "cards": chosen, "conditional": conditional, "adoption": adoption, "warnings": warnings, "enforcement": grades, "waived": waived, "counter_example_candidates": pushback, "problems": problems,
+        "facts": facts, "answers": said, "runtime": runtime, "cards": chosen, "conditional": conditional, "adoption": adoption, "warnings": warnings, "enforcement": grades, **({MODEL_TIERS_KEY: True} if model_tiers else {}), **({REVISION_KEY: parts} if parts else {}),
+        **({ENTRY_SKILL_KEY: "off"} if (entry_skill is False or (entry_skill is None and not entry_on((old or {}).get(ENTRY_SKILL_KEY)))) else {}), "waived": waived, "counter_example_candidates": pushback, "problems": problems,
         "placement": (tier_of(project).profile if tier_of(project) else "embedded"),
         "write_paths": ([] if (tier_of(project) and tier_of(project).profile == "detached") else [".strata/profile.yaml"])
                        + ["AGENTS.md", "CLAUDE.md", ".strata/kit/registry.yaml", f".strata/kit/quilt-charter.{locale}.md", f".strata/kit/quilt-piece.{locale}.md"]
@@ -375,17 +490,26 @@ def generate(project: Path, kit: Path, apply: bool, out: Path | None = None) -> 
     rev, arev = kit_revision(kit), _adapter_revision(prop)   # the kit as it is now, not as it was when the proposal was written
     header = f"<!-- generated by strata-kit wizard | core_revision: {rev} | adapter_revision: {arev} | profile: {prop['profile']} | {date.today()} -->"
     musts = [c for c in prop["cards"] if c["strength"] == "must"]; shoulds = [c for c in prop["cards"] if c["strength"] != "must"]
+    parts = revision_parts(prop.get(REVISION_KEY)); facts = prop.get("facts") or {}
+    conv = convention_body(kit, prop["profile"], locale) if "conventions" in parts else None
     agents = [header, f"# {project.name} — Agent Harness (strata-kit)", "",
               f"Profile: `{prop['profile']}` · Domain: `{prop.get('domain','work')}` · Constitution: {prop.get('constitution_version')}", "",
-              "## Entry", "", "Every session starts with the `using-strata` skill. It prints the context header and routes the task.", "",
+              *(["## Orders", ""] + [f"{n}. {o}" for n, o in enumerate(_orders(parts, bool(conv), entry_on(prop.get(ENTRY_SKILL_KEY))), 1)] + [""] if parts else (["## Entry", "", ENTRY_ORDER, ""] if entry_on(prop.get(ENTRY_SKILL_KEY)) else [])),
               "## Must cards (never waived; full text in `$STRATA_KIT/core/cards/`)", ""]
     # entry-view budget (rec.context.entry-view-budget): must cards carry their claim; should cards are named with their
     # title only — the full card (claim, evidence, verification) is one read away in strata-kit/core/cards
     # MB-strata-kit-2026-016: the entry view carries each must card's one-line short_claim, read from the kit card at
     # generate time (the proposal keeps the full claim for review); a card without short_claim falls back to title + claim
     kit_cards = cards(kit)
+    omitted = {}   # must cards the entry view leaves out under the revision, with why (the registry keeps them: verify and the header read it)
     for c in musts:
-        short = t((kit_cards.get(c["id"]) or {}).get("short_claim"), locale) if (kit_cards.get(c["id"]) or {}).get("short_claim") else None
+        kc = kit_cards.get(c["id"]) or {}
+        if "applicable_musts" in parts and kc.get("applies_fact") and not facts.get(kc["applies_fact"]):
+            omitted[c["id"]] = f"fact {kc['applies_fact']} is false"; continue
+        if conv and c["id"] in CONVENTION_REPLACES:
+            omitted[c["id"]] = "the convention section carries it"; continue
+        claim = kc.get("revised_short_claim") if "assume_proceed" in parts and kc.get("revised_short_claim") else kc.get("short_claim")
+        short = t(claim, locale) if claim else None
         agents += [f"- **{c['id']}** — {short}" if short else f"- **{c['id']}** — {c['title']}. {c['claim']}"]
     if shoulds:
         agents += ["", "## Should cards (on by default; full text in `$STRATA_KIT/core/cards/`)", ""]
@@ -397,22 +521,31 @@ def generate(project: Path, kit: Path, apply: bool, out: Path | None = None) -> 
     waived_ids = {w["id"] for w in prop.get("waived", [])}
     if any(cid in waived_ids for cid in (pr.get("cards_default") or [])) and not (tier and (tier.root / "layer-map.yaml").is_file()):
         pr = {**pr, "layers": None, "enforcement": None}   # the profile's layer card is waived and no map is declared: say so instead of listing layers
-    agents += _layers_section(pr, tier, locale, prop.get("enforcement") or {})
+    agents += _layers_section(pr, tier, locale, prop.get("enforcement") or {}, conv)
     agents += _constraints_section(tier, locale)
-    agents += _where_section(project, tier, locale)
+    agents += _where_section(project, tier, locale, "carryover" in parts)
     agents += _checklist_section(kit, locale)
     agents += _notes_section(project, locale)
-    claude = [header, f"# {project.name}", "", "Read `AGENTS.md` first; it is the contract. This file is an index only.", "",
-              f"- Profile: {prop['profile']}", "- Entry skill: using-strata", "- Must cards: " + ", ".join(c["id"] for c in musts), ""]
+    claude = [header, f"# {project.name}", ""] + ((
+        # DEC-2026-12-10-13: the harness loads CLAUDE.md by itself and AGENTS.md only when a session opens it — four of
+        # sixteen measured sessions never did. The import makes Claude Code load AGENTS.md with this file, so the orders and
+        # the convention are written once, in AGENTS.md, and reach every session of every harness that reads either file.
+        ["@AGENTS.md", "", "`AGENTS.md` is imported above and holds the orders, the must cards and the convention; they hold from the first action. Below: what is specific to Claude Code.", ""]
+    ) if parts else ["Read `AGENTS.md` first; it is the contract. This file is an index only.", ""]) + [
+              f"- Profile: {prop['profile']}", "- Entry skill: using-strata", "- Must cards: " + ", ".join(c["id"] for c in musts if c["id"] not in omitted), ""]
     claude += _claude_kb_section(project, tier, locale)
     claude += _claude_hooks_section(project, locale)
-    manifest = f"# placement profile manifest — embedded (git tracked)\nprofile: embedded\nproject: {project.name}\nkit_profile: {prop['profile']}\ndomain: {prop.get('domain','work')}\n" + _enforcement_yaml(prop)
+    tiers = tiers_on(prop.get(MODEL_TIERS_KEY))
+    if tiers:
+        claude += _claude_model_tiers_section(locale)
+    manifest = f"# placement profile manifest — embedded (git tracked)\nprofile: embedded\nproject: {project.name}\nkit_profile: {prop['profile']}\ndomain: {prop.get('domain','work')}\n" + _enforcement_yaml(prop) + _model_tiers_yaml(prop) + _revision_yaml(prop) + ("" if entry_on(prop.get(ENTRY_SKILL_KEY)) else f"{ENTRY_SKILL_KEY}: off   # sessions are not sent to the using-strata skill; the orders are in AGENTS.md\n")
     registry = {"version": "0.1", "layer": "project", "core_revision": rev, "adapter_revision": arev,
                 "constitution_version": prop.get("constitution_version"), "must_cards": [c["id"] for c in musts],
                 "adopted": [a["id"] for a in prop.get("adoption", []) if a.get("adopted")],
                 "conditional": [c["id"] for c in prop.get("conditional", []) if c.get("on")],
                 "declined": [{"id": a["id"], "reason": a.get("declined_reason")} for a in prop.get("adoption", []) if a.get("answered") and not a.get("adopted")],
                 "facts": prop.get("facts", {}),
+                **({REVISION_KEY: parts, "entry_view_omits": omitted} if parts else {}),
                 "answers": prop.get("answers") or {},
                 **({"runtime": {k: prop["runtime"].get(k) for k in ("choice", "reason", "strata_python")}} if (prop.get("runtime") or {}).get("choice") else {}),
                 "waivers": prop.get("waived", []), "routes": []}
@@ -420,14 +553,17 @@ def generate(project: Path, kit: Path, apply: bool, out: Path | None = None) -> 
     roles = load_yaml(kit / "core" / "roles" / "agent-roles.yaml").get("roles", [])
     charter = [header, f"# Quilt charter — {project.name}", "",
                f"Domain: {prop.get('domain','work')}. Profile: {prop['profile']}. Constitution {prop.get('constitution_version')} with {len(musts)} must cards: " + ", ".join(c["id"] for c in musts) + ".", "",
-               "- Every session starts with `using-strata`; it prints the strata header and routes the task.",
-               "- State changes ask first (gate policy per role under adapters/quilt/policies). Commits, pushes and worktrees are the person's.",
+               "- " + ENTRY_ORDER,
+               ("- Edits proceed on a written assumption; commits, pushes, deploys, deletes and external calls ask first (gate policy per role under adapters/quilt/policies). Worktrees are the person's."
+                if "assume_proceed" in parts else
+                "- State changes ask first (gate policy per role under adapters/quilt/policies). Commits, pushes and worktrees are the person's."),
                "- Relays carry a packet: level (0-4), decision anchor, evidence as path:lines, one bounded request. One round trip per packet.",
                "- Session end is three steps: record (handoff), verify (gates), publish (listed paths only).",
                "- Roles and who hands to whom come from core/roles/agent-roles.yaml: " + ", ".join(f"{r['id']}→{r['quilt_role']}" for r in roles) + ".", ""]
     piece = [header, f"# Piece instructions — {project.name}", "",
              f"Profile `{prop['profile']}`. Should cards in force: " + (", ".join(c["id"] for c in shoulds) or "none") + ".",
              ("Waived: " + "; ".join(f"{w['id']} ({w['waived_reason']})" for w in prop.get("waived", []))) if prop.get("waived") else "Waived: none.", "",
+             "- " + ENTRY_ORDER,
              "- Read AGENTS.md (the contract) and the latest handoff before acting; if the handoff cannot be reached, say so and read the repository's traces (notes, git log, branches). Keep session state in .strata/local/.",
              "- Spec-first from the KB piece: kb_spec for the owning document, kb_propose for changes; never edit knowledge documents directly from a piece.",
              "- Report completion with evidence (rec.verify.evidence-not-impression).", ""]
@@ -455,10 +591,15 @@ def generate(project: Path, kit: Path, apply: bool, out: Path | None = None) -> 
             if prop.get("enforcement") and (load_yaml(vm) or {}).get("enforcement") != prop["enforcement"]:
                 text = re.sub(r"(?m)^enforcement:.*\n(?:[ \t]+.*\n?)*", "", text)   # replaced as a whole block
                 add.append(_enforcement_yaml(prop).rstrip("\n"))
-            if add and apply and not out:
-                vm.write_text(text.rstrip("\n") + "\n" + "\n".join(add) + "\n", encoding="utf-8"); written.append(f"updated detached manifest {vm}: {', '.join(add)}")
-            elif add:
-                written.append(f"would update detached manifest {vm}: {', '.join(add)}")
+            removed = []
+            if tiers_on((load_yaml(vm) or {}).get(MODEL_TIERS_KEY)) != tiers:   # written only when on; off removes the line
+                text = re.sub(rf"(?m)^{MODEL_TIERS_KEY}:.*\n?", "", text)
+                if tiers: add.append(_model_tiers_yaml(prop).rstrip("\n"))
+                else: removed.append(f"{MODEL_TIERS_KEY} removed")
+            if (add or removed) and apply and not out:
+                vm.write_text(text.rstrip("\n") + "\n" + "".join(x + "\n" for x in add), encoding="utf-8"); written.append(f"updated detached manifest {vm}: {', '.join(add + removed)}")
+            elif add or removed:
+                written.append(f"would update detached manifest {vm}: {', '.join(add + removed)}")
     # rec.placement.minimal-strata-in-code-repo: in the work domain, adapters stay out of the shared repository.
     # Root files are kept local through .git/info/exclude (never a committed .gitignore); .strata/profile.yaml may be tracked.
     if apply and not out and prop.get("domain", "work") == "work" and (project / ".git").exists():
@@ -473,6 +614,15 @@ def generate(project: Path, kit: Path, apply: bool, out: Path | None = None) -> 
             if add:
                 excl.write_text(have.rstrip("\n") + ("\n" if have else "") + "\n".join(add) + "\n", encoding="utf-8")
                 written.append("updated .git/info/exclude (local only): AGENTS.md, CLAUDE.md, .strata/* except profile.yaml")
+    # personal domain: adapters may be tracked, session state may not — .strata/local/ goes into .gitignore unless
+    # something already ignores it (the work domain keeps it out through .git/info/exclude above)
+    if apply and not out and prop.get("domain") == "personal" and (project / ".git").exists():
+        probe = ".strata/local/.strata-probe"
+        if subprocess.run(["git", "-C", str(project), "check-ignore", "-q", "--no-index", probe], capture_output=True).returncode != 0:
+            gi = project / ".gitignore"
+            have = gi.read_text(encoding="utf-8") if gi.is_file() else ""
+            gi.write_text(have.rstrip("\n") + ("\n" if have.strip() else "") + ".strata/local/\n", encoding="utf-8")
+            written.append("updated .gitignore: .strata/local/ (session state stays untracked)")
     for rel, body in files.items():
         if rel not in allowed: continue
         target = (out or project) / rel
@@ -502,9 +652,57 @@ def _enforcement_yaml(prop: dict) -> str:
             + "".join(f"  {k}: {v}\n" for k, v in g.items())) if g else ""
 
 
-def _layers_section(pr: dict, tier, locale: str, enforcement: dict | None = None) -> list[str]:
-    L = ["", "## Layers" if locale == "en" else "## 레이어", ""]
-    if pr.get("layers"):
+def _orders(parts: list[str], has_convention: bool, entry_skill: bool = True) -> list[str]:
+    """What a session does in every session, as orders, in the order they come up (DEC-2026-12-10-13)."""
+    return (([ENTRY_ORDER] if entry_skill else []) + ([PLAN_ORDER, PLAN_CRITERIA] if "size_proposal" in parts else [])
+            + ([PLACEMENT_ORDER] if has_convention and "size_proposal" in parts else [])
+            + ([RUN_ORDER] if "running_order" in parts else [])
+            + ([ASSUME_ORDER] if "assume_proceed" in parts else []) + ([REPLACE_ORDER, CARRYOVER_ORDER] if "carryover" in parts else []))
+
+
+def _revision_yaml(prop: dict) -> str:
+    parts = revision_parts(prop.get(REVISION_KEY))
+    return (f"{REVISION_KEY}: [{', '.join(parts)}]   # kit revision parts on here (order 2026.12.10-01); remove a name to turn that part off\n"
+            if parts else "")
+
+
+def _model_tiers_yaml(prop: dict) -> str:
+    return (f"{MODEL_TIERS_KEY}: on   # subagents get a model by reasoning tier (Claude adapter, DEC-2026-12-09-15); remove for off\n"
+            if tiers_on(prop.get(MODEL_TIERS_KEY)) else "")
+
+
+def _claude_model_tiers_section(locale: str) -> list[str]:
+    """CLAUDE.md section when the manifest says model_tiers: on. The table comes from the Claude adapter
+    (gen_claude_plugin.MODEL_TIERS), the tiers and their criteria from core execution-modes."""
+    if str(Path(__file__).resolve().parent) not in sys.path: sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gen_claude_plugin import MODEL_TIERS, ROLE_TIERS
+    en = locale == "en"
+    roles = ", ".join(f"`strata-{r}` → {t_} (`{MODEL_TIERS[t_]}`)" for r, t_ in ROLE_TIERS.items())
+    L = ["## Model tiers (Claude Code)" if en else "## 추론 등급 → 모델 (Claude Code)", "",
+         ("On here (`model_tiers: on` in the profile manifest). The main session keeps its own model; subagents get one by reasoning tier."
+          if en else "이 프로젝트에서 켜져 있다(프로필 매니페스트의 `model_tiers: on`). 주 세션 모델은 그대로 두고, 하위 에이전트만 추론 등급에 맞는 모델을 받는다."), "",
+         "| " + ("tier" if en else "등급") + " | " + ("Agent `model`" if en else "Agent 의 `model`") + " |", "|---|---|"]
+    L += [f"| {k} | `{v}` |" for k, v in MODEL_TIERS.items()]
+    L += ["",
+          ("- `strata.order`: every task in the order and in its task file gets `model_tier` (deep | standard | light) and `model_reason` "
+           "(criteria: `$STRATA_KIT/core/docs/en/methodology/execution-modes.md`, model allocation)."
+           if en else "- `strata.order`: 오더와 태스크 파일의 모든 태스크에 `model_tier`(deep | standard | light)와 `model_reason` 을 적는다"
+           "(기준: `$STRATA_KIT/core/docs/ko/methodology/execution-modes.md` '모델 할당 전략')."),
+          ("- Handing a task to a subagent (Agent tool): pass the task's tier as `model` by the table. A task without a tier gets one, with its reason, before it is handed over."
+           if en else "- 태스크를 하위 에이전트에 맡길 때(Agent 도구): 태스크의 등급을 표대로 `model` 인자로 넘긴다. 등급이 없는 태스크는 넘기기 전에 이유와 함께 등급을 정한다."),
+          ("- Search and lookup: " if en else "- 검색·조회: ") + roles + (" — and any subagent sent only to search or read." if en else " — 검색·조회만 맡기는 하위 에이전트도 같다."),
+          ("- Never change the main session's model (`/model`) for this." if en else "- 이 때문에 주 세션 모델(`/model`)을 바꾸지 않는다."), ""]
+    return L
+
+
+def _layers_section(pr: dict, tier, locale: str, enforcement: dict | None = None, conv: list[str] | None = None) -> list[str]:
+    """conv: the profile's convention body (revision part conventions). It is the section, in full — the one-line layer
+    story it replaces pointed at a document that no measured session opened (DEC-2026-12-10-01)."""
+    if conv:
+        L = ["", "## Convention (layers, names, check)" if locale == "en" else "## 컨벤션 (레이어·이름·검사)", ""] + conv
+    else:
+        L = ["", "## Layers" if locale == "en" else "## 레이어", ""]
+    if pr.get("layers") and not conv:
         L.append(("- Profile layers: " if locale == "en" else "- 프로필 레이어: ") + f"`{pr['layers']}`"
                  + ((" · enforcement: " if locale == "en" else " · 집행: ") + ", ".join(pr.get("enforcement") or []) if pr.get("enforcement") else ""))
     lm = (tier.root / "layer-map.yaml") if tier else None
@@ -519,7 +717,7 @@ def _layers_section(pr: dict, tier, locale: str, enforcement: dict | None = None
             shown = paths[:LAYER_EXAMPLES]; more = len(paths) - len(shown)
             L.append(f"  - {layer}: " + ", ".join(shown) + (f" … +{more}" if more > 0 else ""))
         if skipped: L.append(("  - excluded from checks: " if locale == "en" else "  - 검사 제외: ") + ", ".join(skipped))
-    elif not pr.get("layers"):
+    elif not pr.get("layers") and not conv:
         L.append("- (no layer map declared)" if locale == "en" else "- (선언된 레이어 맵 없음)")
     run = (tier.root / "enforcement" / "run.sh") if tier else None
     if run and run.is_file():
@@ -557,15 +755,15 @@ def tier_files(root: Path) -> list[str]:
     return [n for n in TIER_P_FILES if (root / n.rstrip("/")).exists()]
 
 
-def _where_section(project: Path, tier, locale: str) -> list[str]:
+def _where_section(project: Path, tier, locale: str, carryover: bool = False) -> list[str]:
     name = project.name; vault = vault_root(); vp = f"$STRATA_VAULT/projects/{name}"
     placement = tier.profile if tier else "embedded"
     L = ["", "## Where things live" if locale == "en" else "## 파일 자리", ""]
     if placement == "detached":
         L.append((f"- Placement `detached`: Tier P (decisions · constraint registry · layer map) = `{show_path(tier.root)}`; the repo keeps `.strata/local/` and `.strata/kit/` only."
                   if locale == "en" else f"- 배치 `detached`: Tier P(결정·제약·레이어 맵) = `{show_path(tier.root)}`, 저장소에는 `.strata/local/`·`.strata/kit/` 만."))
-        L.append(("- Decisions: `python3 \"$STRATA_KIT/kb\" decision add --project-dir <repo>` writes the record there (index and vault notes generated)."
-                  if locale == "en" else "- 결정: `python3 \"$STRATA_KIT/kb\" decision add --project-dir <repo>` 가 거기 레코드를 쓴다(인덱스·vault 노트는 생성)."))
+        L.append(("- Decisions: `\"$STRATA_PYTHON\" \"$STRATA_KIT/kb\" decision add --project-dir <repo>` writes the record there (index and vault notes generated)."
+                  if locale == "en" else "- 결정: `\"$STRATA_PYTHON\" \"$STRATA_KIT/kb\" decision add --project-dir <repo>` 가 거기 레코드를 쓴다(인덱스·vault 노트는 생성)."))
         if (project / ".strata" / "layer-map.yaml").is_symlink():
             L.append("- `.strata/layer-map.yaml` is a symlink to the vault copy (checkers read it there)." if locale == "en" else "- `.strata/layer-map.yaml` 은 vault 사본의 심링크다(검사기가 그 경로로 읽는다).")
         L.append(("- Repo AGENTS.md·CLAUDE.md are git-excluded local copies; canonical copies live in Tier P."
@@ -580,6 +778,12 @@ def _where_section(project: Path, tier, locale: str) -> list[str]:
         else:
             L.append("- Placement `embedded`: no Tier P files yet (`.strata/decisions/` appears with the first decision)." if locale == "en"
                      else "- 배치 `embedded`: Tier P 파일은 아직 없다(첫 결정을 기록하면 `.strata/decisions/` 가 생긴다).")
+    if carryover:
+        L.append(("- Carry-over summary: the header names one file. Read it instead of earlier session notes; at handoff rewrite it whole "
+                  "(five sections, at most 60 lines, each item with its source or marked as an assumption): `kb carryover template`, `kb carryover check <file>`."
+                  if locale == "en" else
+                  "- 이어받기 요약: 헤더가 파일 하나를 알려 준다. 지난 세션 기록 대신 그것을 읽고, 핸드오프 때 통째로 다시 쓴다"
+                  "(다섯 칸, 60줄 이하, 줄마다 출처 또는 가정 표시): `kb carryover template`, `kb carryover check <파일>`."))
     L += [("- Session state: `.strata/local/` (not tracked). Handoffs, tasks and history: the vault." if locale == "en" else "- 세션 상태: `.strata/local/`(미추적). 핸드오프·태스크·이력은 vault."),
           (f"- Knowledge: `{vp}/knowledge-base/` · sessions `{vp}/sessions/` · tasks `{vp}/tasks/` · decision notes `{vp}/decisions/` (generated) · node pages `{vp}/nodes/` (generated)"
            if locale == "en" else f"- 지식: `{vp}/knowledge-base/` · 세션 `{vp}/sessions/` · 태스크 `{vp}/tasks/` · 결정 노트 `{vp}/decisions/`(생성) · 노드 페이지 `{vp}/nodes/`(생성)"),
@@ -651,9 +855,10 @@ def _claude_hooks_section(project: Path, locale: str) -> list[str]:
                         script = next((t for t in toks if "." in t and t.rsplit(".", 1)[-1] in ("py", "sh", "js") and not t.startswith("-")), toks[0] if toks else "")
                         base = script.split("/")[-1]
                         kb_at = next((i for i, t in enumerate(toks) if t.rstrip("/").endswith("/kb") or t == "kb"), None)
-                        if kb_at is not None and kb_at + 1 < len(toks):   # kit CLI hook: `python3 "$STRATA_KIT/kb" check-layer`
+                        if kb_at is not None and kb_at + 1 < len(toks):   # kit CLI hook: `"$STRATA_PYTHON" "$STRATA_KIT/kb" check-layer`
                             base = f"kb {toks[kb_at + 1]}"
-                        if base and base not in ("atom-notify.py", "echo", "true", "sh", "bash"): installed.setdefault(ev, []).append(base + (f" [{str(it.get('matcher')).replace('|', '\\|')}]" if it.get("matcher") else ""))
+                        matcher = str(it.get("matcher") or "").replace("|", "\\|")   # outside the f-string: a backslash there is 3.12 syntax
+                        if base and base not in ("atom-notify.py", "echo", "true", "sh", "bash"): installed.setdefault(ev, []).append(base + (f" [{matcher}]" if matcher else ""))
         except ValueError: pass
     # the strata-kit Claude plugin is the kit's Claude adapter: its hooks are listed from the generator, not from this
     # machine's settings, so the generated guidance is the same on every machine
@@ -662,13 +867,15 @@ def _claude_hooks_section(project: Path, locale: str) -> list[str]:
     for ev, label in PLUGIN_HOOKS.items(): installed.setdefault(ev, []).append(label)
     for ev, hook in mapping:
         key = hook.split(":")[0].split(" ")[0]
-        L.append(f"| `{ev}` | `{hook.replace('|', '\\|')}` | {', '.join(sorted(set(installed.get(key, [])))) or '-'} |")
+        cell = hook.replace("|", "\\|")   # outside the f-string, as above
+        L.append(f"| `{ev}` | `{cell}` | {', '.join(sorted(set(installed.get(key, [])))) or '-'} |")
     extra = {k: v for k, v in installed.items() if k not in {h.split(':')[0].split(' ')[0] for _, h in mapping}}
     for ev, cmds in sorted(extra.items()): L.append(f"| - | `{ev}` | {', '.join(sorted(set(cmds)))} |")
     return L + [""]
 
 def _adapter_revision(prop: dict) -> str:
-    h = hashlib.sha256(json.dumps({k: prop.get(k) for k in ("profile", "cards", "waived", "locale")}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    keys = ("profile", "cards", "waived", "locale") + ((MODEL_TIERS_KEY,) if tiers_on(prop.get(MODEL_TIERS_KEY)) else ())   # off: the hash it always was
+    h = hashlib.sha256(json.dumps({k: prop.get(k) for k in keys}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return h[:12]
 
 # ---------- verify ----------
@@ -780,8 +987,21 @@ def verify(project: Path, kit: Path) -> tuple[int, dict]:
     for reg in project_registries(project, tier):
         approved += [c for c in (load_yaml(reg) or {}).get("must_cards") or [] if c not in approved]
     report["approved_musts"] = len(approved)
+    omits, rev_parts = {}, []
+    for reg in project_registries(project, tier):   # the revision's entry view leaves some approved cards out, by name and reason
+        r_ = load_yaml(reg) or {}
+        omits.update(r_.get("entry_view_omits") or {}); rev_parts = r_.get(REVISION_KEY) or rev_parts
+    if rev_parts:
+        report["revision"] = ", ".join(rev_parts)
+        if omits: report["entry_view_omits"] = omits
+        a_md = project / "AGENTS.md"
+        n_lines = len(a_md.read_text(encoding="utf-8").splitlines()) if a_md.is_file() else 0
+        report["agents_lines"] = f"{n_lines} (limit {AGENTS_MAX_LINES})"
+        if n_lines > AGENTS_MAX_LINES:
+            # a guide, not a gate (DEC-2026-12-10-15): near 80 is fine; the byte budget above is what fails
+            found.append(Finding("verify", "agents_lines", "advisory", f"AGENTS.md {n_lines}줄 — 기준 {AGENTS_MAX_LINES}줄 안팎 (DEC-2026-12-10-15)"))
     for n, (ver, ids) in guidance_musts(project).items():
-        miss = [c for c in approved if c not in ids]
+        miss = [c for c in approved if c not in ids and c not in omits]
         bad = ([f"constitution {ver} ≠ core {const.get('version')}"] if ver is not None and ver != const.get("version") else []) \
               + ([f"must 누락 {len(miss)}: " + ", ".join(miss)] if miss else [])
         report[f"constitution:{n}"] = "; ".join(bad) or "ok"
@@ -839,6 +1059,79 @@ def _route(reg: dict, text: str) -> str | None:
                 if ph.lower() in low and len(ph) > score: best, score = r["skill"], len(ph)
     return best
 
+# DEC-2026-12-10-04: the sentence that sends a session to the entry skill is an order, and the header ends with the same
+# order. Measured 2026-12-10 over 150 kit sessions: with "Every session starts with the using-strata skill" Sonnet called
+# the skill in 0 of 30 sessions and Haiku in 4 of 80, though every session read AGENTS.md; as an order, Sonnet 3 of 3.
+ENTRY_ORDER = ("Before you read anything else or run any command, run the `using-strata` skill (Claude Code: the Skill tool, "
+               "`strata-kit:using-strata`). Do this first in every session, even when the strata header is already printed and "
+               "even for a small task. Do not start the task until that skill has run.")
+# DEC-2026-12-10-08: the first reply carries one line on the size of the task; nobody is waited for. "First reply" is the
+# first text after the session has read what it needs (the entry skill, the files the task names), not before.
+PLAN_FILE = ".strata/local/plan.md"
+# DEC-2026-12-10-14: the size of the task and the placement of new code are written to a file before the first edit.
+# Measured 2026-12-10: asked for "in your first reply", a session without a person wrote the line in 2 of 14 sessions and
+# then in 0 of 28 — it writes nothing until the work is done — while the file it was told to rewrite at the end
+# (the carry-over summary) was written every time.
+PLAN_ORDER = (f"Before your first edit in a session, write `{PLAN_FILE}` (overwrite it). Line 1: `size: small | medium | large — "
+              "<why: the layers the work lands in, about how many lines> — procedure: <what you will follow> — design first: yes | no — spec: <every "
+              "document this task has to be read from, by path>`. Do not wait for an answer; if a person is there, show them "
+              "the same lines in your first reply.")
+# DEC-2026-12-10-16 (the person's criteria): size and "design first" are judged against a self-contained specification,
+# not by feel. Measured 2026-12-10: without criteria a session never said large or design first in 14 sessions — it
+# counted the requests in the prompt, and took "a spec exists" for "the design exists".
+# DEC-2026-12-10-17: each judgement leaves its ground as something countable — the layers for the size, the documents
+# for design first. With the ground written down, a wrong judgement shows in the file itself (one run listed nine
+# documents and wrote "design first: no (spec set is complete)"), and a grader can check it without reading the run.
+# DEC-2026-12-11-07: gathering and design are two things. Measured 2026-12-11 (twelve runs): under "more than one
+# document → design first: yes" a session listed four to eleven documents in nearly every session, said yes in about
+# four of ten of them, and missed the one session whose design no document makes in seven of twelve runs. More than
+# one document now means "gather first"; `design first: yes` is kept for a choice no document makes.
+PLAN_CRITERIA = ("Judge the specification first. A self-contained specification is one document from which this task can be "
+                 "done without analysing other specifications or the documents it depends on. List after `spec:` every "
+                 "document you need; when that is more than one document, no self-contained specification exists: write "
+                 "that one document first (the rules in force, gathered, with where each came from), then build from it. "
+                 "That is gathering, not design. `design first: yes` only when the task leaves a choice that later work "
+                 "will have to respect — who owns a new piece of state, where it lives, which part does the work — and no "
+                 "document in force makes that choice — a specification that says a thing is not decided, or leaves it to whoever "
+                 "builds it, makes no choice; name the choice after `yes`, write a decision record with the "
+                 "alternatives you did not take before any code, then build. When every rule you need is stated "
+                 "somewhere, however many documents it takes, the answer is `design first: no`. Size by three things: the "
+                 "layers the work lands in, the lines it changes (estimate them from what the specification asks), and "
+                 "the design choice. `size: large` when the work lands in four or more layers, or changes more than "
+                 "about 250 lines, or when `design first` is yes; `small` only when it lands in one layer and changes "
+                 "fewer than about 40 lines; otherwise `medium` — a single layer with more than 40 lines is medium. "
+                 "Name the layers and the estimated lines after `size`.")
+PLACEMENT_ORDER = (f"In `{PLAN_FILE}`, after line 1, add one line per new class or file before you write it: `where: <name> → <layer "
+                   "or role file> — <which question of 'Placing' decided it>`. Then write the code where you said. Count the "
+                   "layers of these lines for the size on line 1.")
+RUN_ORDER = ("Keep this run's order. After you wrote the plan file and before your first edit, add this session's task: "
+             "`python3 \"$STRATA_KIT/kb\" order task-add \"<what this session is asked to do, in one line>\"` — it prints the task id "
+             "and copies line 1 of the plan file into the entry (the first call opens the order). Before your last reply in a "
+             "session that changed files, close it: `python3 \"$STRATA_KIT/kb\" order task-done <task id> --commit <hash, or "
+             "none> --differed \"<what turned out different from the plan line, or nothing>\"`. The order says what was done "
+             "and what comes next task by task; in the carry-over summary write under Open items and Next only what no task "
+             "of the order says.")
+CARRYOVER_ORDER = ("Before your last reply in a session that changed files, rewrite the carry-over summary whole (the header names "
+                   "the file): five sections — Values in force, Rules given only by instruction, Choices and assumptions, Open "
+                   "items, Next — at most 60 lines, each item with its source or marked (assumption). The next session reads "
+                   "that one file instead of earlier session notes: keep it in that one file and write no second copy.")
+# DEC-2026-12-11-08: measured 2026-12-11 — two graders reading one run's documents independently found the same thing:
+# the new rule was written, and the five records it replaced still read "accepted", the README still gave the old value.
+REPLACE_ORDER = ("When you change a rule that a document states, finish it in the same session: mark the record that stated "
+                 "the old rule as replaced and name what replaces it, and correct every document in force that still gives "
+                 "the old value — the README included. A record that still reads accepted is still the rule for the next "
+                 "reader. The marking is an edit of the old record itself: change its status line to say it is replaced by "
+                 "the new one (`Status: superseded by NNNN`, in the project's own form), in the same change as the new record. "
+                 "Before your last reply, list every record your new records say they replace or supersede and open each: "
+                 "none may still read accepted.")
+ASSUME_ORDER = ("When the task leaves something open, do not stop to ask: choose, write the assumption down where the next "
+                "person will find it (the carry-over summary, or the document the rule belongs in), and go on. Ask first only "
+                "before a commit, push, deploy, delete or external call that the person has not asked for.")
+PLAN_HEADER_ORDER = (f"before the first edit: write {PLAN_FILE} — size: small | medium | large — why — procedure — design first: yes | no"
+                     "; then go on without waiting")
+ENTRY_HEADER_ORDER = ("first action: run the using-strata skill now, before reading files or running commands "
+                      "(Claude Code: Skill tool, strata-kit:using-strata) — do not start the task until it has run")
+
 # ---------- header (using-strata step 3, deterministic) ----------
 def _next_of(a: dict) -> str | None:
     """next action across the active-file shapes in use: flat next_action, session.next, state.next_action."""
@@ -882,6 +1175,53 @@ def handoff_next(project_id: str) -> str | None:
         return None
     return " ".join(str(nxt).split()) + f" [sessions/{f.resolve().name}]"
 
+def knowledge_line(project_id: str) -> str | None:
+    """One header line made from the index: how much the project's knowledge base holds and its topics, so the session
+    knows there is something to search before it starts reading folders (DEC-2026-12-10-09). Read straight from the
+    store file (a few ms; the kb package takes seconds to import). None without a vault, a store or any document."""
+    v = vault_root()
+    db = v / ".kb" / "store.sqlite" if v else None
+    if not db or not db.is_file(): return None
+    try:
+        import sqlite3
+        base = f"projects/{project_id}/"
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=1.0)
+        try:
+            rows = con.execute("SELECT path FROM nodes WHERE kind = 'doc' AND path LIKE ?", (base + "%",)).fetchall()
+            decisions = con.execute("SELECT count(*) FROM nodes WHERE kind = 'decision' AND project = ?", (project_id,)).fetchone()[0]
+        finally:
+            con.close()
+        cats: dict[str, int] = {}; planning = 0
+        for (path,) in rows:
+            rest = path[len(base):].split("/")
+            if rest[0] == "knowledge-base" and len(rest) > 2: cats[rest[1]] = cats.get(rest[1], 0) + 1
+            elif rest[0] == "planning": planning += 1
+        total = sum(cats.values())
+        if not (total or planning or decisions): return None
+        toc = v / "projects" / project_id / "_meta" / "toc.yaml"
+        topics = list((load_yaml(toc).get("nodes") or {})) if toc.is_file() else []
+        return (f"knowledge index: {total} document{'' if total == 1 else 's'}" + (" (" + ", ".join(f"{k} {n}" for k, n in sorted(cats.items())) + ")" if cats else "")
+                + (f" · planning {planning}" if planning else "") + (f" · decisions {decisions}" if decisions else "")
+                + (f" · topics: {', '.join(topics[:8])}" if topics else "")
+                + " — search it (kb_search, or `kb search <words>`) before reading folders")
+    except Exception as e:   # the header never dies on one source
+        return f"(knowledge index error: {type(e).__name__}: {e})"
+
+def carryover_line(project_id: str, project: Path) -> str:
+    """Where the carry-over summary is and its one next line (DEC-2026-12-10-07). The header names the file so the session
+    reads that one file, not the pile of session notes."""
+    try:
+        sys.path.insert(0, str(KIT)); from kb.carryover import carryover_path, next_line
+        f = carryover_path(project_id, project)
+        if not f.is_file():
+            return f"carry-over summary: none yet at {show_path(f)} — the handoff writes it (kb carryover template)"
+        text = f.read_text(encoding="utf-8")
+        n = len(text.strip().splitlines()); nxt = next_line(text)
+        return (f"carry-over summary: {show_path(f)} ({n} lines) — read this one file; open earlier session notes only when it sends you there"
+                + (f" · next: {' '.join(nxt.split())}" if nxt else ""))
+    except Exception as e:   # the header never dies on one source
+        return f"(carry-over summary error: {type(e).__name__}: {e})"
+
 def machine_lines(project_id: str) -> tuple[list[str], str | None]:
     """'machine: <alias> (…)' and, when the latest handoff leaves work tied to other machines, one line naming it
     (MB-strata-kit-2026-049). Never blocks; an error names itself."""
@@ -908,6 +1248,26 @@ def resume_trace_line(project_id: str) -> str:
     where = f"no handoff at {v / 'projects' / project_id / 'sessions' / 'latest.md'}" if v else "STRATA_VAULT unset, no handoff read"
     return (f"resume: {where} and no active file — before asking, look in this repository: NOTES/HANDOFF/TODO-like files, "
             "git log -10, git branch")
+
+def _record_delivery(project: Path, kit: Path, hook: dict, text: str) -> None:
+    """One line in the project's .strata/local/delivery.yaml for every header the session-start hook printed: which
+    harness, which session, for which folder. A project with no line for a session was never given the header — the
+    way Antigravity ran the hook in another folder for four measurement batches without anyone seeing it
+    (DEC-2026-12-12-02). Hand runs (no hook input) and folders without a profile leave nothing. Never fails the header."""
+    if not hook and not os.environ.get("STRATA_HARNESS"):   # a hand run; an adapter that passes no JSON names itself
+        return
+    try:
+        sys.path.insert(0, str(kit))
+        from kb import records
+        root = records.project_root(project)
+        if root is None:
+            return
+        harness = os.environ.get("STRATA_HARNESS") or ("claude-code" if os.environ.get("CLAUDE_PLUGIN_ROOT") else "unknown")
+        result = "restore-note" if hook.get("source") == "compact" else "header"
+        records.delivered(root, harness, result, str(hook.get("session_id") or "") or None, str(project))
+    except Exception:
+        pass
+
 
 def hook_input(stream=None, wait: float = 1.0) -> dict:
     """The SessionStart hook's JSON on stdin (session_id, source, ...). A hand run (stdin a terminal, empty, left open
@@ -993,10 +1353,12 @@ def musts_line(reg: dict, const: dict) -> str:
     ids = reg.get("must_cards") or arts
     miss = [a for a in arts if a not in ids]
     adopted = [i for i in ids if i not in arts]
+    omits = reg.get("entry_view_omits") or {}
     cond = set(reg.get("conditional") or [])
     adopted_only = [i for i in adopted if i not in cond]
     line = (f"must cards ({len(ids)}): " + ", ".join(ids) + (f" · adopted: {', '.join(adopted_only)}" if adopted_only else "")
             + (f" · conditional: {', '.join(i for i in adopted if i in cond)}" if cond & set(adopted) else ""))
+    if omits: line += f" · not in the entry view ({len(omits)}): " + ", ".join(f"{k} ({v})" for k, v in omits.items())
     return line + (f" · MISSING from generated guidance: {', '.join(miss)} → re-run the wizard" if miss else "")
 
 
@@ -1008,8 +1370,9 @@ def header(project: Path, kit: Path, locale: str, hook: dict | None = None) -> s
     sid, source = hook.get("session_id"), hook.get("source")
     tier = tier_of(project)
     manifest = (tier.root / "profile.yaml") if tier else (project / ".strata" / "profile.yaml")
+    loc = active_locale(project)[0]
     if not manifest.is_file():
-        return "strata: no .strata/profile.yaml here → run strata.init-wizard first"
+        return f"strata: no .strata/profile.yaml here → run strata.init-wizard first · locale {loc}"
     m = load_yaml(manifest)
     reg = project / ".strata" / "kit" / "registry.yaml"
     r = load_yaml(reg) if reg.is_file() else {}
@@ -1019,7 +1382,7 @@ def header(project: Path, kit: Path, locale: str, hook: dict | None = None) -> s
     except Exception as e:   # the header never dies on one unreadable source; it names the error instead
         nxt = f"(active file error: {type(e).__name__}: {e})"
     waivers = ", ".join(f"{w['id']} ({w['waived_reason']})" for w in r.get("waivers", [])) or "none"
-    first = f"strata · project {m.get('project')} · profile {m.get('kit_profile', '?')} · domain {m.get('domain', 'work')}"
+    first = f"strata · project {m.get('project')} · profile {m.get('kit_profile', '?')} · domain {m.get('domain', 'work')} · locale {loc}"
     if source == "compact":
         # must cards are left out: the project CLAUDE.md, reloaded after compaction, lists them (measured 2026-10-31)
         lines = [first + " · restored after compaction", f"next action: {nxt}"]
@@ -1040,11 +1403,23 @@ def header(project: Path, kit: Path, locale: str, hook: dict | None = None) -> s
     hn = handoff_next(pid)
     if hn:
         lines.append(f"latest handoff next: {hn}")
-    elif nxt.startswith("(no active"):   # nothing in files: say where we looked and where else to look (MB-strata-kit-2026-043)
+    try:   # DEC-2026-12-12-05: the open orders and what to say about one, from the order files
+        sys.path.insert(0, str(kit)) if str(kit) not in sys.path else None
+        from kb import orders as _orders
+        ol = _orders.board_line(vault_root(), pid) if vault_root() else None
+        if ol: lines.append(ol)
+    except Exception as e:
+        lines.append(f"(orders line error: {type(e).__name__}: {e})")
+    if not hn and nxt.startswith("(no active"):   # nothing in files: say where we looked and where else to look (MB-strata-kit-2026-043)
         lines.append(resume_trace_line(pid))
     lines.append(registry_line(project, kit, m.get("kit_profile", "?"), tier))
     sync = vault_sync(vault_root())
     if sync: lines.append(sync)
+    kl = knowledge_line(pid)
+    if kl: lines.append(kl)
+    if "carryover" in revision_parts(m.get(REVISION_KEY)): lines.append(carryover_line(pid, project))
+    if "size_proposal" in revision_parts(m.get(REVISION_KEY)): lines.append(PLAN_HEADER_ORDER)
+    if entry_on(m.get(ENTRY_SKILL_KEY)): lines.append(ENTRY_HEADER_ORDER)   # last, where it is read just before the first action (DEC-2026-12-10-04)
     return "\n".join(lines)
 
 # ---------- cli ----------
@@ -1054,13 +1429,17 @@ def main() -> int:
     ap.add_argument("project"); ap.add_argument("--kit", default=str(KIT))
     ap.add_argument("--profile"); ap.add_argument("--waive", action="append", default=[], help="card=reason")
     ap.add_argument("--enforce", action="append", default=[], help="family=grade (advisory|default|block)")
+    ap.add_argument("--model-tiers", choices=["on", "off"], help="Claude Code: subagents get a model by reasoning tier (deep→opus, standard→sonnet, light→sonnet); default: the manifest's field, else off")
     ap.add_argument("--adopt", action="append", default=[], help="opt-in must card to adopt")
     ap.add_argument("--decline", action="append", default=[], help="opt-in must card to decline: id=reason")
     ap.add_argument("--uses-vault", choices=["yes", "no"], help="the project keeps knowledge in the vault (conditional cards)")
     ap.add_argument("--harness", help="harnesses here, comma separated (claude,codex,quilt); quilt turns on uses_quilt")
-    ap.add_argument("--locale", default="en", choices=LOCALES); ap.add_argument("--domain", default="work", choices=["work", "personal"])
+    ap.add_argument("--locale", choices=LOCALES, help="default: the last proposal's locale, else en"); ap.add_argument("--domain", choices=["work", "personal"], help="default: the last proposal's domain, else work")
     ap.add_argument("--answer", action="append", default=[], help="interview answer key=value (" + ", ".join(INTERVIEW_KEYS) + "); runtime=" + "|".join(runtime_env.OPTIONS))
     ap.add_argument("--because", action="append", default=[], help="the reason for an answer: key=reason")
+    ap.add_argument("--revision", help=f"kit revision parts to turn on: all, none, or a comma list of {', '.join(REVISION_PARTS)} (order 2026.12.10-01)")
+    ap.add_argument("--entry-skill", choices=["on", "off"], help="send every session to the using-strata skill (default on; off for runs with nobody there)")
+    ap.add_argument("--deploys", choices=["yes", "no"], help="the project deploys somewhere (decides the deploy card under revision part applicable_musts)")
     ap.add_argument("--apply", action="store_true", help="diagnose·recommend·generate: write into the project (.strata/kit/, adapters)")
     ap.add_argument("--out", help="diagnose·recommend·generate: write into this directory instead of the project (review copy)")
     a = ap.parse_args()
@@ -1082,14 +1461,17 @@ def main() -> int:
         waivers = dict(w.split("=", 1) for w in a.waive)
         answers = {**{c: True for c in a.adopt}, **{d.split("=", 1)[0]: (False, d.split("=", 1)[1] if "=" in d else None) for d in a.decline}}
         given = {"uses_vault": None if a.uses_vault is None else a.uses_vault == "yes",
-                 "uses_quilt": None if a.harness is None else "quilt" in [h.strip() for h in a.harness.split(",")]}
+                 "uses_quilt": None if a.harness is None else "quilt" in [h.strip() for h in a.harness.split(",")],
+                 "deploys": None if a.deploys is None else a.deploys == "yes"}
         bad = [x for x in a.answer + a.because if "=" not in x]
         if bad: raise SystemExit(f"--answer/--because need key=value: {', '.join(bad)}")
         reasons = dict(x.split("=", 1) for x in a.because)
         interview = {k: {"value": v, "reason": reasons.get(k)} for k, v in (x.split("=", 1) for x in a.answer)}
         for k in set(reasons) - set(interview):
             raise SystemExit(f"--because {k}: no --answer {k}=… given with it")
-        p = recommend(project, kit, a.profile, waivers, a.locale, a.domain, answers, dict(e.split("=", 1) for e in a.enforce), given, interview)
+        p = recommend(project, kit, a.profile, waivers, a.locale, a.domain, answers, dict(e.split("=", 1) for e in a.enforce), given, interview,
+                      None if a.model_tiers is None else a.model_tiers == "on", a.revision,
+                      None if a.entry_skill is None else a.entry_skill == "on")
         target = outdir / "proposal.yaml"
         note = ""
         if writes and target.is_file() and (load_yaml(target) or {}).get("approved"):
@@ -1099,11 +1481,16 @@ def main() -> int:
             target.write_text(yaml.safe_dump(p, allow_unicode=True, sort_keys=False, width=1000), encoding="utf-8")
         print(f"proposal: {len(p['cards'])} cards ({sum(c['strength']=='must' for c in p['cards'])} must), {len(p['waived'])} waived, {len(p['problems'])} problems → "
               + (f"{target}{note}" if writes else "not written (read-only): --apply writes .strata/kit/proposal.yaml, --out DIR writes a copy there"))
+        if p.get("domain_from"): print(f"  domain: {p['domain']} (answer from {p['domain_from']})")
+        if p.get("locale_from"): print(f"  locale: {p['locale']} (answer from {p['locale_from']})")
         print("  facts: " + ", ".join(f"{k} {v}" for k, v in p["facts"].items()))
         for c in p["conditional"]: print(f"  = {c['id']}: {'loaded' if c['on'] else 'not loaded'} (condition {c['condition']})")
         for w in p["warnings"]: print("  !", w)
         for ad in p["adoption"]: print(f"  ? {ad['id']}: {'adopted' if ad['adopted'] else 'not adopted'}" + (f" (default from {ad['default_from']})" if ad["default_from"] and not ad["answered"] else "") + (f" (answer from {ad['answer_from']})" if ad.get("answer_from") else "") + f" — {ad['question']}")
         print("  ? enforcement: " + (", ".join(f"{k} {v}" for k, v in p["enforcement"].items()) or "none declared") + f" — undeclared families are block (coverage, stages: advisory); --enforce family=advisory|default|block ({', '.join(ENFORCE_FAMILIES)})")
+        print("  ? revision: " + (", ".join(p.get(REVISION_KEY) or []) or "off") + f" — --revision all|none|{','.join(REVISION_PARTS)}")
+        print("  ? model tiers: " + ("on" if p.get(MODEL_TIERS_KEY) else "off") + " — Claude Code subagents get a model by reasoning tier "
+              "(deep→opus, standard→sonnet, light→sonnet; the main session keeps its model); --model-tiers on|off")
         for k, v in p["answers"].items(): print(f"  = answer {k}: {v['value']}" + (f" ({v['reason']})" if v.get("reason") else " (no reason given: --because)"))
         rt = p["runtime"]
         if rt.get("choice"):
@@ -1124,7 +1511,10 @@ def main() -> int:
         for line in generate(project, kit, a.apply, Path(a.out).resolve() if a.out else None): print(line)
         return 0
     if a.cmd == "header":
-        print(header(project, kit, a.locale, hook_input())); return 0
+        hook = hook_input(); text = header(project, kit, a.locale or "en", hook)
+        print(text)
+        _record_delivery(project, kit, hook, text)
+        return 0
     rc, rep = verify(project, kit); rep.pop("_findings", None); print(yaml.safe_dump(rep, allow_unicode=True, sort_keys=False)); return rc
 
 if __name__ == "__main__":

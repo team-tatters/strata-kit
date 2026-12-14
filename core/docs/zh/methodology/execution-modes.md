@@ -121,7 +121,7 @@ Worker 任务要明确指定执行的**推理等级（reasoning tier）**。写�
 | **standard**（标准） | 沿用现有模式、单层 CRUD、测试、文档化 | 低 | REST Docs、添加 QueryService、KB 文档 |
 | **light**（轻量） | 文档检索、规则查询、简单摘要 | 最低 | KB 检索、交接摘要 |
 
-> **等级→模型的映射由工具适配器负责，而不是 Core。**（适配器示例 — Claude：`deep→Opus`、`standard→Sonnet`、`light→Haiku`。此映射属于适配器语境，不是 Core 规则。）
+> **等级→模型的映射由工具适配器负责，而不是 Core。** Claude 适配器的映射表只放在一处：`tools/gen_claude_plugin.py` 中的 `MODEL_TIERS`。在项目的 profile 清单（`.strata/profile.yaml`）中设置 `model_tiers: on`（向导 `recommend --model-tiers on`）后，向导会把该表和分派指引写入 CLAUDE.md。默认关闭（DEC-2026-12-09-15）。此映射属于适配器语境，不是 Core 规则。
 
 ### 模型选择决策树
 

@@ -14,7 +14,7 @@
 2. 写出目标、范围（范围内与范围外）、验收标准（每条附上将证明它的证据）、来自适用建议卡片的约束，以及遗留问题并注明由谁回答。证据：规划文档中的相应章节。
 3. 列出目标与现状形态之间的差异，每条一行。证据：差异列表。
 4. 标出任何需要新增架构决策的标准；不要在这里做决定。证据：被标出的条目。
-5. 对本次会话新写或修改的每份规划文档，以实现评审收尾。`implementation.status` 按第1、3步确认的结果填写（implemented、partial、diverged、not-implemented 或 superseded，不留作 unreviewed），`reviewed` 填今天的日期，`spec` 填其 covers 拥有实现该规划的代码的 as-built 规格。若没有规格拥有该代码，不要默默留空 `spec`，而是在差异列表中写一行（“没有规格拥有 <路径>”）。覆盖率门禁从变更代码沿 `spec` 回溯到规划；没有 `spec` 的规划对门禁不可见。证据：implementation 块。 评审中发现规划与实现不一致时，留下判定请求（`python3 -m kb divergence add`，关卡的重新核对行用 `kb coverage-gate --divergence-inbox`）并询问人；不要自己选择判定（document-format 的规划编写规则，DEC-2026-10-31-35）。
+5. 对本次会话新写或修改的每份规划文档，以实现评审收尾。`implementation.status` 按第1、3步确认的结果填写（implemented、partial、diverged、not-implemented 或 superseded，不留作 unreviewed），`reviewed` 填今天的日期，`spec` 填其 covers 拥有实现该规划的代码的 as-built 规格。若没有规格拥有该代码，不要默默留空 `spec`，而是在差异列表中写一行（“没有规格拥有 <路径>”）。覆盖率门禁从变更代码沿 `spec` 回溯到规划；没有 `spec` 的规划对门禁不可见。证据：implementation 块。 评审中发现规划与实现不一致时，留下判定请求（`"$STRATA_PYTHON" "$STRATA_KIT/kb" divergence add`，关卡的重新核对行用 `kb coverage-gate --divergence-inbox`）并询问人；不要自己选择判定（document-format 的规划编写规则，DEC-2026-10-31-35）。
 
 ## 借口与反驳
 

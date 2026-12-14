@@ -10,11 +10,11 @@
 
 ## 步骤
 
-1. **找出变化。** 运行 `python3 -m kb signals candidates --project <p>` 展示候选；`python3 -m kb indicators show --project <p>` 把产品流程指标与上一次采集对比展示。本人同意后用 `--write` 写入（librarian 的每日任务会自行写入，不带去向）。证据：候选列表或笔记路径。
+1. **找出变化。** 运行 `"$STRATA_PYTHON" "$STRATA_KIT/kb" signals candidates --project <p>` 展示候选；`"$STRATA_PYTHON" "$STRATA_KIT/kb" indicators show --project <p>` 把产品流程指标与上一次采集对比展示。本人同意后用 `--write` 写入（librarian 的每日任务会自行写入，不带去向）。证据：候选列表或笔记路径。
 2. **核对依据。** 每份笔记的依据一节都有度量值及其基准——上一个版本或上一次采集，以及阈值。如果候选所依据的太少（一个会话、一次采集），就在笔记里写明。证据：笔记的依据一节。
 3. **列出可能的去向并提问。** 对每个未处理信号，给出候选及各一句理由：方法论待办项（工作方式或 kit 中的空白）、想法笔记（值得培养但还不清晰，ideation.shape）、规划文档（需要规划的工作，strata.planning）、决策（会确定规则时用 strata.decision），或丢弃（噪声、已处理）。改进产品自身的流程也和其他工作一样是规划的工作——它从本人的选择开始，而不是由这个技能写进那个流程。不替本人选择。证据：候选和问题。
-4. **建立接收项，再记录选择。** 接收项只用本人认可的文字来写：待办项在加入之前先展示；想法交给 ideation.shape，规划交给 strata.planning。然后运行 `python3 -m kb signals route --project <p> <笔记> --to <条目 id 或 vault 路径> --by <本人>`。丢弃时用 `--drop "<理由>" --by <本人>`。命令会拒绝尚不存在的目标。证据：route 的输出。
-5. **检查笔记。** 运行 `python3 -m kb signals check --project <p>`。修复它列出的每个问题；未处理超过 14 天的信号，以提问的方式交给本人，而不是由代理决定。证据：命令输出和退出码。
+4. **建立接收项，再记录选择。** 接收项只用本人认可的文字来写：待办项在加入之前先展示；想法交给 ideation.shape，规划交给 strata.planning。然后运行 `"$STRATA_PYTHON" "$STRATA_KIT/kb" signals route --project <p> <笔记> --to <条目 id 或 vault 路径> --by <本人>`。丢弃时用 `--drop "<理由>" --by <本人>`。命令会拒绝尚不存在的目标。证据：route 的输出。
+5. **检查笔记。** 运行 `"$STRATA_PYTHON" "$STRATA_KIT/kb" signals check --project <p>`。修复它列出的每个问题；未处理超过 14 天的信号，以提问的方式交给本人，而不是由代理决定。证据：命令输出和退出码。
 
 ## 自我合理化
 
@@ -37,4 +37,4 @@
 - 每份新笔记都在 projects/<p>/signals/ 中，依据里有数值及其基准。
 - 每份 routed 笔记都写明做出选择的人，且目标存在。
 - 没有向产品自身的流程写入任何内容。
-- `python3 -m kb signals check --project <p>` 以 0 退出，长期未处理的信号已交给本人询问。
+- `"$STRATA_PYTHON" "$STRATA_KIT/kb" signals check --project <p>` 以 0 退出，长期未处理的信号已交给本人询问。

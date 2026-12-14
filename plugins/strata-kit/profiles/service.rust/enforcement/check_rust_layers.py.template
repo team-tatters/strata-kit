@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Layer check for a single-crate Rust service — the profile's convention (profiles/service.rust/convention.md).
+
+In a Cargo workspace the layers are crates and the compiler holds the direction. In a single crate the layers are the
+top-level modules of the crate (src/kit, src/domain, src/infra, src/app, src/api) and nothing stops a `use` that goes
+the wrong way. This reads every .rs file under src/ and reports each `crate::<layer>` path that the table forbids:
+
+  kit      uses no other layer
+  domain   may use kit
+  infra    may use kit, domain
+  app      may use kit, domain            — never infra, never api
+  api      may use app, infra, kit
+  main.rs, lib.rs and anything else directly in src/ wire the layers and may use all of them
+
+and, inside app, a use case that references another domain's use case (`crate::app::<other>::usecase`): what two use
+cases share goes down into a coordinator.
+
+  python3 tools/strata/check_rust_layers.py [project] [--src DIR]
+
+Exit 0 with no finding, 1 with findings (one per line: file:line  rule  what). A crate that has none of the five
+modules yet has nothing to check and exits 0 with a note. Not checked: paths written through `super::`, re-exports that
+hide a layer behind another name, and macros that build paths.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+LAYERS = ("kit", "domain", "infra", "app", "api")
+ALLOWED = {"kit": set(), "domain": {"kit"}, "infra": {"kit", "domain"}, "app": {"kit", "domain"},
+           "api": {"app", "infra", "kit"}}
+PATH = re.compile(r"\bcrate::(kit|domain|infra|app|api)\b((?:::[A-Za-z_][A-Za-z0-9_]*)*)")
+GROUP = re.compile(r"\buse\s+crate::\{([^}]*)\}", re.S)
+
+
+def strip(text: str) -> str:
+    """Comments and string literals blanked, line structure kept."""
+    text = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
+    text = re.sub(r"//[^\n]*", "", text)
+    return re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
+
+
+def layer_of(rel: Path) -> tuple[str | None, str | None]:
+    """(layer, domain) of a file under src/: src/app/order/usecase.rs → (app, order); src/app.rs → (app, None)."""
+    parts = rel.parts
+    if not parts:
+        return None, None
+    head = parts[0][:-3] if len(parts) == 1 and parts[0].endswith(".rs") else parts[0]
+    if head not in LAYERS:
+        return None, None
+    domain = None
+    if len(parts) >= 2:
+        domain = parts[1][:-3] if parts[1].endswith(".rs") else parts[1]
+        if domain == "mod":
+            domain = None
+    return head, domain
+
+
+def check(src: Path) -> tuple[list[str], int]:
+    findings: list[str] = []
+    files = sorted(src.rglob("*.rs"))
+    layered = 0
+    for f in files:
+        rel = f.relative_to(src)
+        layer, domain = layer_of(rel)
+        if layer is None:
+            continue
+        layered += 1
+        text = strip(f.read_text(encoding="utf-8", errors="replace"))
+        refs: list[tuple[int, str, str]] = []
+        for m in PATH.finditer(text):
+            refs.append((text.count("\n", 0, m.start()) + 1, m.group(1), m.group(2)))
+        for g in GROUP.finditer(text):   # use crate::{app::x, infra::y};
+            line = text.count("\n", 0, g.start()) + 1
+            for item in g.group(1).split(","):
+                mm = re.match(r"\s*(kit|domain|infra|app|api)\b((?:::[A-Za-z_][A-Za-z0-9_]*)*)", item)
+                if mm:
+                    refs.append((line, mm.group(1), mm.group(2)))
+        for line, target, tail in refs:
+            if target != layer and target not in ALLOWED[layer]:
+                findings.append(f"{f}:{line}  direction  {layer} uses crate::{target}{tail} — {layer} may use "
+                                f"{', '.join(sorted(ALLOWED[layer])) or 'no other layer'}")
+            if layer == "app" and target == "app" and domain:
+                segs = [s for s in tail.split("::") if s]
+                if len(segs) >= 2 and segs[0] != domain and segs[1] == "usecase":
+                    findings.append(f"{f}:{line}  usecase-to-usecase  app::{domain} uses crate::app{tail} — a use case does not "
+                                    f"reference another use case; move what they share into a coordinator")
+    return findings, layered
+
+
+def main(argv: list[str]) -> int:
+    args = [a for a in argv if not a.startswith("--")]
+    project = Path(args[0] if args else ".").resolve()
+    src = project / (argv[argv.index("--src") + 1] if "--src" in argv else "src")
+    if not src.is_dir():
+        print(f"strata layers: no {src} — nothing to check"); return 0
+    findings, layered = check(src)
+    if not layered:
+        print(f"strata layers: no file under src/{{{','.join(LAYERS)}}} yet — nothing to check"); return 0
+    for line in findings:
+        print(line)
+    print(f"strata layers: {layered} files in layer modules, {len(findings)} finding(s)")
+    return 1 if findings else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

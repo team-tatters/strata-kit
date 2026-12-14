@@ -30,8 +30,10 @@
   session tools (ported from strata/scripts, orders 2026.10.29-01 and -11):
   decision           decision record CLI: add · supersede · withdraw · regen-index · list · migrate · check-uncommitted
   ledger             shared session ledger: append · read · close · validate
+  carryover          the carry-over summary the next session reads: path · template · check
   handoff            session handoff skeleton in the vault + gates + vault sync   (handoff <slug> [topic])
   vault-git          vault sync channel: pull · commit-push MSG [PATH...] (listed paths only)
+  records            what the hooks leave: delivered · tool-hook · summary · check-handoff <file> (DEC-2026-12-12-02)
   order              order claim before work starts: claim · release · show <order-id>  (MB-strata-kit-2026-009)
   machine            this machine's alias and fingerprint against env-config.yaml: show · register · check-session <file>  (MB-strata-kit-2026-049)
   views-publish      librarian, once a day: build-index, then commit-push only node pages and _index/review-needed.md (DEC-2026-10-29-04)
@@ -97,6 +99,9 @@ def main(argv: list[str] | None = None) -> int:
         paths = [":(glob)projects/*/nodes/**"] + [p for p in ("_index/review-needed.md",) if v and (v / p).is_file()]   # a missing path fails the whole add
         return subprocess.run(["sh", str(script), "commit-push", f"views {date.today()}: 노드 페이지·리뷰 목록 (librarian, DEC-2026-10-29-04)",
                                *paths]).returncode
+    if cmd == "carryover":   # DEC-2026-12-10-07: the one summary the next session reads
+        from kb.carryover import main as carryover_main
+        return carryover_main(rest)
     if cmd == "enforce":
         from kb.gates.enforce import main as enforce_main
         return enforce_main(rest)
@@ -109,6 +114,9 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "order":
         from kb.orders import main as order_main
         return order_main(rest)
+    if cmd == "records":   # DEC-2026-12-12-02: what the hooks write, and what the handoff carries of it
+        from kb.records import main as records_main
+        return records_main(rest)
     if cmd == "machine":
         from kb.machine import main as machine_main
         return machine_main(rest)

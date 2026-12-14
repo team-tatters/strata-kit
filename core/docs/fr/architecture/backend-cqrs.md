@@ -13,14 +13,16 @@
 
 ## Couches
 
+Les ID de couche (`L1_Component`, etc.) sont des identifiants lus par les outils et restent tels quels ; le nom lu par les personnes s'écrit avec le nom complet et l'abréviation ensemble, par exemple « Couche de composants sans dépendance (L1) » (DEC-2026-12-09-10). Le chiffre qui suit le L est la hauteur, et LM désigne une couche intermédiaire, placée entre deux couches, qui aide la couche juste au-dessus.
+
 | Couche | Rôle | Peut référencer | Référence au sein de la même couche |
 |---|---|---|---|
-| L1 Component | Fonctions pures, constantes et types indépendants du framework. Communs, de domaine, utilitaires | Aucune | Autorisée (utilitaires communs) |
-| LM1 Inherite | Socle commun injecté dans L2 — Base Entity avec champs d'audit, configuration de connexion BD et cache, interfaces Repository communes, socle transactionnel | L1 | Autorisée |
-| L2 DataLayer | Accès aux données par domaine. **Palier inférieur** Repository, DSL Template ; **palier supérieur** CommandService, QueryService | L1, LM1 | Le palier inférieur ne connaît pas le supérieur. Interdite entre éléments d'un même palier |
-| LM2 Coordinate | Flux métier réutilisable qui regroupe une combinaison d'éléments L2 de la même préoccupation de domaine | L2 | Interdite |
-| L3 Composite | Un cas d'usage. CompositeService, Listener (événements), Task (planification) | LM2, L2 | Interdite |
-| Route Controller | Reçoit le HTTP, valide, injecte le contexte d'authentification, convertit la réponse, mappe les erreurs | L3 | Autorisée (middleware commun) |
+| Couche de composants sans dépendance (L1) | Fonctions pures, constantes et types indépendants du framework, ports de transaction et types de contrat de domaine | Aucune | Autorisée (utilitaires communs) |
+| Couche de base partagée (LM1) | Socle commun injecté dans L2 — Base Entity avec champs d'audit, configuration de connexion BD et cache, interfaces Repository communes, implémentation des ports de transaction | L1 | Autorisée |
+| Couche d'accès aux données (L2) | Accès aux données par domaine. Contrôle simple uniquement ; n'ouvre pas de transaction. **Palier inférieur** Repository, DSL Template ; **palier supérieur** CommandService, QueryService | L1, LM1 | Le palier inférieur ne connaît pas le supérieur. Interdite entre éléments d'un même palier |
+| Couche de coordination du domaine (LM2) | Flux métier réutilisable qui regroupe une combinaison d'éléments L2 de la même préoccupation de domaine | L2 | Interdite |
+| Couche de composition des cas d'usage (L3) | Un cas d'usage — regroupe, calcule, met le résultat en forme de réponse et ouvre la transaction. CompositeService, Listener (événements), Task (planification) | LM2, L2 | Interdite |
+| Couche d'entrée des requêtes (Route) | Reçoit le HTTP, valide, injecte le contexte d'authentification, convertit la réponse, mappe les erreurs | L3 | Autorisée (middleware commun) |
 
 ### L1 Component
 
@@ -35,9 +37,11 @@ Le socle dont L2 hérite ou qui lui est injecté. Base Entity (champs d'audit te
 | Palier | Éléments | Règle |
 |---|---|---|
 | Palier inférieur — accès aux données | `Repository` (implémente une interface ORM ou ODM), `Template` (requêtes complexes basées sur un DSL) | Ne référence pas le palier supérieur. Repository et Template ne se référencent pas non plus entre eux |
-| Palier supérieur — services | `CommandService` (créer, modifier, supprimer ; transactions), `QueryService` (lecture seule) | Utilise le palier inférieur. Un service ne doit pas en référencer un autre |
+| Palier supérieur — services | `CommandService` (créer, modifier, supprimer ; s'exécute dans une transaction ouverte à l'extérieur), `QueryService` (lecture seule) | Utilise le palier inférieur. Un service ne doit pas en référencer un autre |
 
 - Une fonction ne traite qu'une seule entité. Combiner plusieurs entités relève de LM2 et de L3.
+- L2 ne fait que du contrôle simple des données. Le CommandService n'ouvre pas lui-même de transaction : il s'exécute dans la transaction ouverte par L3 (ou LM2) et indique seulement qu'il a besoin d'une transaction (Spring `MANDATORY`, un `*db.Queries` Go lié à la transaction, un argument `&mut Transaction` en Rust). Le stockage ne fait que recevoir la transaction ou la session et ne valide pas (pas de commit) (DEC-2026-12-09-11).
+- Les entités persistantes n'atteignent pas l'entrée (contrôleur, route) : ce que l'entrée reçoit et renvoie, ce sont des types définis à cette fin, et la conversion est terminée avant que la réponse n'y parvienne. Hors du domaine, seul le palier supérieur est visible ; le palier inférieur est masqué par la visibilité du langage.
 - Le côté requête peut joindre plusieurs tables et renvoyer directement un DTO. Le modèle de lecture n'a pas besoin de passer par le modèle de domaine.
 
 ### LM2 Coordinate
@@ -46,9 +50,12 @@ Le socle dont L2 hérite ou qui lui est injecté. Base Entity (champs d'audit te
 
 ### L3 Composite
 
-Exécute un cas d'usage.
+Exécute un cas d'usage. Il fait trois choses — il **regroupe** plusieurs appels à L2 et LM2, **calcule** des valeurs en appelant des objets purs sans injection, et **met en forme** le résultat selon la réponse du cas d'usage (DEC-2026-12-09-11).
 
-- `{Domain}CommandCompositeService` · `{Domain}QueryCompositeService` — si l'action doit être visible, `{Domain}{Action}CompositeService` (exemple : `EmissionManageCompositeService`)
+- **C'est L3 qui ouvre la transaction.** Qu'il s'agisse d'une seule entité ou de plusieurs entités à enregistrer d'un seul coup, L3 l'ouvre par le port de transaction. Le port est une petite interface sans type de framework, placée dans L3 lui-même ou dans L1 ; son implémentation se trouve dans LM1 et est branchée au point d'entrée. L3 n'a donc pas besoin de référencer LM1 directement.
+- **Les autres domaines, uniquement par contrat.** On n'appelle pas les L3 ni les L2 d'un autre domaine. On ne les atteint que par le contrat publié par le domaine fournisseur (façade, API de lecture, événements) ou par un port détenu par le côté utilisateur, et les types de contrat se placent à la hauteur de L1. Le côté propriétaire du contrat est fixé par le binding du langage.
+
+- `{Domain}CommandCompositeService` · `{Domain}QueryCompositeService` — si l'action doit être visible, `{Domain}{Action}CompositeService` (exemple : `PaymentRefundCompositeService`)
 - `{Domain}Listener` — traitement d'arrière-plan piloté par les événements
 - `{Domain}Task` — traitement d'arrière-plan piloté par la planification
 
@@ -121,23 +128,36 @@ ES-CQRS remplace le côté écriture de L2 par l'ES Track. Une commande suit L3 
 
 Le niveau d'infrastructure se choisit par étapes : projection inline avec PG seul (aucun coût supplémentaire, cohérence immédiate) → PG outbox + worker dans le processus → broker de messages → EventStore par service + broker.
 
+## Principes communs à tous les langages
+
+En dehors des couches, les principes à respecter dans tous les langages se trouvent dans `principles` du fichier de règles (DEC-2026-12-09-11). La manière dont chaque langage les exprime est fixée par les documents de profil.
+
+- Un port est défini petit, avec seulement ce dont le côté utilisateur a besoin, et un seul point d'entrée branche l'implémentation.
+- On ne crée des interfaces ou des traits qu'aux frontières où l'on échange l'implémentation. On ne les crée pas pour regrouper du code.
+- On ne cherche pas une dépendance par un nom ou une chaîne (recherche de bean par nom, service locator). Le contrôle statique ne voit pas la référence de type.
+- Les packages ou modules de domaine ne s'importent pas directement entre eux. Un autre domaine s'atteint par contrat.
+- Un cycle entre modules est un signal de conception. On le casse par des événements ou en remontant la préoccupation commune dans LM2.
+- Les tests peuvent utiliser des adaptateurs ou des doublures que le code de production ne peut pas utiliser. Le contrôle des frontières exclut les tests par défaut et le signale.
+
+Les outils en ligne de commande et les démons qui n'ont pas la forme CQRS utilisent le groupe de couches `cli`, qui transpose la même idée en **point d'entrée → cœur → adaptateurs**. Les adaptateurs font le contrôle simple avec l'extérieur, le cœur est l'endroit où le travail se regroupe, et un seul point d'entrée choisit les implémentations et les assemble (profil `cli.go`).
+
 ## Projections par langage
 
-Le même sens des couches est transposé dans la structure la mieux soutenue de chaque langage. Trois principes sont communs : **l'unité de déploiement ou de module vient d'abord** (modules par fonctionnalité ou par domaine), les couches s'y expriment comme des **rôles (fichiers, types, suffixes)**, et les frontières sont bloquées par **le compilateur, le système de paquets et le linter de ce langage**.
+Le même sens des couches est transposé dans la structure la mieux soutenue de chaque langage. Trois principes sont communs : la disposition des couches se dit avec **le contenant que tout projet de ce langage possède** (segment de paquet, chemin de paquet, chemin de module, dossiers et suffixes de fichier) ; **un contenant plus fort** (modules Gradle, workspace Cargo, modules Nest), quand il existe, se pose par-dessus pour que le compilateur ou le conteneur tienne le sens (son absence ne dispense pas de la disposition) ; et les frontières sont bloquées par **le compilateur, le système de paquets et le linter de ce langage** (DEC-2026-12-11-09).
 
-| Langage | Stack représentative | Unité de module | Expression des couches | Application des frontières | Document |
+| Langage | Stack représentative | Expression des couches (dans tout projet) | Contenant plus fort par-dessus (quand il existe) | Application des frontières | Document |
 |---|---|---|---|---|---|
-| Kotlin·Java | Spring Boot · Spring Data JPA · jOOQ | Module Gradle (entity, service) | Paquet + suffixe (CommandService, CompositeService) | ArchUnit (lit ce YAML de règles à l'exécution), Kotlin `internal` | `profiles/backend.kotlin-spring-cqrs/docs/fr/backend-kotlin-spring.md` |
-| Go | `net/http` standard (routage 1.22) · `pgx` · `sqlc` | Paquet par fonctionnalité (`internal/<domain>/`) | Fichiers par rôle dans le paquet (`command.go`, `query.go`, `store.go`, `http.go`) | Pas de cycles d'import (compilateur), `internal/`, `depguard`, `go-arch-lint` | `profiles/backend.go-service/docs/fr/backend-go.md` |
-| Rust | `axum` · `tokio` · `sqlx` | Crate du workspace Cargo | Crates (domain, app, infra, api) et modules, `pub(crate)` | Sens des dépendances dans `Cargo.toml` (à la compilation), visibilité | `profiles/service.rust/docs/fr/backend-rust-layers.md` |
-| TypeScript | NestJS · (Prisma ou TypeORM) | Module Nest (par domaine) | Suffixe de provider et `exports` du module | Nest DI (un provider non exporté ne peut pas être injecté), `dependency-cruiser` | `profiles/backend.typescript-nest/docs/fr/backend-nest.md` |
+| Kotlin·Java | Spring Boot · Spring Data JPA · jOOQ | Segment de paquet + suffixe (CommandService, CompositeService) | Modules Gradle — `:data:<domain>` par domaine, `:service:<app>` par unité de déploiement | ArchUnit (lit ce YAML de règles à l'exécution) ; avec des modules, le compilateur et Kotlin `internal` | `profiles/backend.kotlin-spring-cqrs/docs/fr/backend-kotlin-spring.md` |
+| Go | `net/http` standard (routage 1.22) · `pgx` · `sqlc` | Répertoires de couche sous `internal/` (`kit`, `platform`, `dataservice`, `coordinate`, `usecase`, `handler`) et un paquet par préoccupation | Aucun — le paquet est déjà une frontière de compilation | Pas de cycles d'import (compilateur), `internal/`, identifiants en minuscule, `depguard` | `profiles/backend.go-service/docs/fr/backend-go.md` |
+| Rust | `axum` · `tokio` · `sqlx` | Chemin de module (kit, domain, infra, app, api) — modules de premier niveau d'un crate unique, `pub(crate)` | Crates de même nom dans un workspace Cargo | Dans un workspace, sens des dépendances dans `Cargo.toml` (à la compilation) ; dans un crate unique, visibilité et vérification des lignes `use` | `profiles/service.rust/docs/fr/backend-rust-layers.md` |
+| TypeScript | NestJS · (Prisma ou TypeORM) | Dossiers sous `src/<domain>/` (`data/`, `coordinate/`) et suffixes de fichier | Module Nest (par domaine) et `exports` — les composants se reçoivent du conteneur | Nest DI (un provider non exporté ne peut pas être injecté), `dependency-cruiser` | `profiles/backend.typescript-nest/docs/fr/backend-nest.md` |
 
 Les `language_patterns` des règles lisibles par machine (`core/rules/layer-rules.yaml`) portent quatre projections — kotlin, go, rust, typescript — et L2 déclare ses deux paliers via `tiers` (lower, upper) (ordre 2026.10.29-07 task-04, vérification croisée 2026-10-29). Aujourd'hui, les outils d'application ne lisent que la projection kotlin (le modèle ArchUnit) ainsi que `can_reference` et `cross_reference` au niveau des couches ; `tiers` et l'interdiction des références au sein d'un même palier dans un même domaine restent donc une déclaration — l'application sera ajoutée dans un changement distinct, après mesure.
 
 ## Extensions en attente de décision (phase d'analyse)
 
-Les trois points suivants issus de l'analyse du 2026-10-29 ne sont pas encore des décisions. Une fois décidés, ils seront intégrés à ce document et aux documents de projection.
+Des trois points issus de l'analyse du 2026-10-29, le premier a été décidé ; les deux autres ne sont pas encore des décisions.
 
-- **Contrat public d'un module** — les autres modules ne voient que le contrat (interfaces, types dédiés, événements). Déplacer côté fournisseur les interfaces d'appel distant qui se trouvent aujourd'hui côté consommateur, et les détacher du mode de transport.
+- **Contrat public d'un module** — décidé (DEC-2026-12-09-11) : les autres domaines ne voient que le contrat (interfaces, types dédiés, événements) (section L3 ci-dessus). Le déplacement des interfaces d'appel distant côté fournisseur et leur détachement du mode de transport sont fixés par le binding du langage.
 - **Unité d'écriture = agrégat** — faire passer le côté écriture de L2 d'« une entité » à « un agrégat », et masquer les écritures au niveau de l'entité par la visibilité du module. À traiter avec les deux paliers de L2 ci-dessus.
 - **Propriété de l'historique de migration par le module** — un module possède son schéma et ses tables d'historique, et les dépendances de BD entre modules ne passent que par des vues publiques.

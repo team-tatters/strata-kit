@@ -15,6 +15,8 @@ card:
   claim:         *localized_text
   short_claim:   *localized_text   # optional; must cards: one-line summary for the always-loaded entry view (MB-strata-kit-2026-016)
   strength:      { enum: [must, should, may] }
+  revised_short_claim: *localized_text   # optional; the entry-view line under a project revision part (tools/wizard.py REVISION_PARTS, DEC-2026-12-10-06)
+  applies_fact:  { enum: [uses_vault, uses_quilt, domain_work, deploys] }   # optional; under revision part applicable_musts the entry view leaves the card out when the fact is false (DEC-2026-12-10-03)
   adoption:      { enum: [opt_in, conditional] }   # a must card outside the constitution (DEC-2026-10-29-14, DEC-2026-10-30-01):
   #   opt_in      the wizard asks; adopted → must in that project; on by default when the user's adopt list, the profile's
   #               cards_default or default_when names it; declining records a reason

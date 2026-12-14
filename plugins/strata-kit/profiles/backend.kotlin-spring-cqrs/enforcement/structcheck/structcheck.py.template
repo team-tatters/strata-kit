@@ -1,0 +1,378 @@
+#!/usr/bin/env python3
+"""Structure check of a Kotlin source tree against the convention of the strata-kit profile backend.kotlin-spring-cqrs
+(profiles/backend.kotlin-spring-cqrs/convention.md). Installed by tools/install_checks.py, choice `structcheck`: Python 3
+and the standard library only, so it runs where ArchUnit cannot be fetched. Measured 2026-12-10: with this check in the
+test run, no run left a violation (DEC-2026-12-10-05).
+
+    python3 structcheck.py <tree> [--json] [--base <tree whose files are not checked>]
+
+Reads the non-test Kotlin files under <tree>/src/main/kotlin (package and import lines, top-level declarations and
+the identifiers used in the code) of the root package set below, and reports:
+
+  unplaced           a file whose package is in no layer: component, inherite, data.<domain>,
+                     coordinate.<domain>, composite.<domain>, controller
+  direction          a reference to a layer the referring layer may not use (the convention's "May reference")
+  same_layer         a reference within a layer where it is forbidden: between LM2 classes, between L3 classes, and
+                     in L2 between services, from a repository to anything but its own row types, or across domains
+  repository_access  a repository referenced from outside the L2 package of its own domain
+  entity_unit        a repository without its entity — the class <Entity> beside it (the entity's own name, no
+                     suffix), or the type <Entity> named in the repository's own file when the specification gives
+                     the stored type — or a command or query service without its entity's repository, in the same
+                     data package (one set per entity)
+  component_impure   a class of the base layer (component) that is handed an injected dependency
+  naming             a class of L2, LM2, L3 or Route without its role suffix; a util/common/helper/manager package
+                     or class; more than one public class in a file, or a public class not named like its file
+
+Types are exempt from the role suffix: data, enum, value and annotation classes, and names ending in Exception.
+Packages listed in IGNORED_PKGS (generated code, a test kit shipped in main) are left out — whole, or with --base only
+the files the base tree also has. Objects listed in ROOT_OBJECTS may sit in the root package (the application class
+that wires everything). References to those, the JDK and the Kotlin library are not checked.
+
+Exit status: 0 with no violation, 1 with some, 2 on error. --json prints
+{"files": n, "violations": [{"rule", "file", "detail"}], "by_rule": {...}}.
+"""
+import json
+import os
+import re
+import sys
+
+ROOT_PKG = "{{BASE_PACKAGE}}"
+IGNORED_PKGS = tuple(p for p in "{{IGNORED_PACKAGES}}".split(",") if p)
+ROOT_OBJECTS = tuple(p for p in "{{ROOT_OBJECTS}}".split(",") if p)
+LAYERS = ("component", "inherite", "data", "coordinate", "composite", "controller")
+NEEDS_DOMAIN = {"data", "coordinate", "composite"}
+MAY_REFERENCE = {
+    "component": set(),
+    "inherite": {"component"},
+    "data": {"component", "inherite"},
+    "coordinate": {"data", "component", "inherite"},
+    "composite": {"coordinate", "data", "component"},
+    "controller": {"composite"},
+}
+SAME_LAYER_ALLOWED = {"component", "inherite", "controller"}
+SUFFIXES = {
+    "data": ("Repository", "CommandService", "QueryService"),
+    "coordinate": ("Coordinator",),
+    "composite": ("CompositeService",),
+    "controller": ("Controller",),
+}
+FORBIDDEN_WORDS = ("util", "utils", "common", "helper", "helpers", "manager", "managers")
+SERVICE = ("CommandService", "QueryService")
+
+DECL = re.compile(
+    r"^((?:(?:public|private|internal|protected|abstract|open|sealed|data|enum|value|annotation|inline|inner|"
+    r"fun|companion|expect|actual|final|const)\s+)*)(class|interface|object|typealias)\s+([A-Za-z_]\w*)")
+TOP_FUN = re.compile(r"^((?:(?:public|private|internal|inline|suspend|operator|infix|tailrec|const)\s+)*)"
+                     r"(fun|val|var)\s+(?:<[^>]*>\s*)?(?:[\w.<>?, ]+\.)?([A-Za-z_]\w*)")
+
+
+def strip_code(text):
+    """The text without comments, string and character literals (kept as blanks so that lines stay)."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        elif text.startswith("/*", i):
+            depth, j = 1, i + 2
+            while j < n and depth:
+                if text.startswith("/*", j):
+                    depth, j = depth + 1, j + 2
+                elif text.startswith("*/", j):
+                    depth, j = depth - 1, j + 2
+                else:
+                    j += 1
+            out.append("\n" * text.count("\n", i, j))
+            i = j
+        elif text.startswith('"""', i):
+            j = text.find('"""', i + 3)
+            j = n if j < 0 else j + 3
+            out.append(" " + "\n" * text.count("\n", i, j))
+            i = j
+        elif c == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append('" "')
+            i = j + 1
+        elif c == "'":
+            j = i + 1
+            while j < n and text[j] != "'":
+                j += 2 if text[j] == "\\" else 1
+            out.append("' '")
+            i = j + 1
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+class Decl:
+    def __init__(self, name, kind, mods, public, path, pkg):
+        self.name, self.kind, self.mods, self.public, self.path, self.pkg = name, kind, mods, public, path, pkg
+        self.fqn = pkg + "." + name
+
+    @property
+    def is_type(self):
+        return bool({"data", "enum", "value", "annotation"} & set(self.mods.split())) or self.name.endswith("Exception")
+
+
+PURE_PARAM_TYPES = {"String", "Int", "Long", "Short", "Byte", "Boolean", "Double", "Float", "Char", "ByteArray", "IntArray", "LongArray",
+                    "List", "Map", "Set", "Collection", "Sequence", "Array", "Pair", "Triple", "Duration", "Instant", "LocalDate",
+                    "BigDecimal", "BigInteger", "Comparator", "Regex", "UUID"}
+PURE_PARAM_SUFFIXES = ("Config", "Settings", "Limits", "Options", "Rule", "Rules", "Policy")
+PLAIN_CLASS = re.compile(r"^((?:(?:public|private|internal|open|final)\s+)*)class\s+([A-Za-z_]\w*)\s*(?:<[^>]*>\s*)?(?:(?:private|internal)\s+)?(?:constructor\s*)?\(", re.M)
+
+
+def impure_in_component(code, known_types):
+    """Classes of the base layer that take an injected dependency. The base layer holds pure functions, constants and
+    types; a class that is handed a store, a channel, a clock or another service is data access or a flow and belongs
+    in data, coordinate or composite. Measured 2026-12-10: one run put every class of the service into the base layer,
+    where no direction rule can fail. A parameter is pure when its type is a basic or collection type, a function
+    type, a type declared as data, enum or value class, or is named like a setting (…Config, …Rules)."""
+    out = []
+    for m in PLAIN_CLASS.finditer(code):
+        name, i, depth = m.group(2), m.end(), 1
+        if name.endswith("Exception"):
+            continue
+        j = i
+        while j < len(code) and depth:
+            depth += {"(": 1, ")": -1}.get(code[j], 0)
+            j += 1
+        params, buf, d = [], "", 0
+        for ch in code[i:j - 1]:
+            if ch in "(<[{":
+                d += 1
+            elif ch in ")>]}":
+                d -= 1
+            if ch == "," and d == 0:
+                params.append(buf); buf = ""
+            else:
+                buf += ch
+        params.append(buf)
+        for p in params:
+            if ":" not in p:
+                continue
+            pname, ptype = p.split(":", 1)
+            ptype = ptype.split("=")[0].strip()
+            if ptype.startswith("(") or "->" in ptype:
+                continue
+            base = re.match(r"[\w.]+", ptype)
+            base = base.group(0).split(".")[-1] if base else ptype
+            if base in PURE_PARAM_TYPES or base in known_types or base.endswith(PURE_PARAM_SUFFIXES):
+                continue
+            out.append(f"class {name} is handed {pname.split()[-1].strip()}: {ptype} — a class with an injected dependency is not base-layer code")
+    return out
+
+
+def place(pkg):
+    """(layer, domain) of a package under the root, or (None, None)."""
+    segs = pkg[len(ROOT_PKG) + 1:].split(".") if pkg.startswith(ROOT_PKG + ".") else []
+    for i, s in enumerate(segs):
+        if s in LAYERS:
+            if s in NEEDS_DOMAIN:
+                if i + 1 < len(segs):
+                    return s, segs[i + 1]
+                if i > 0:
+                    return s, segs[i - 1]
+                return None, None
+            return s, None
+    return None, None
+
+
+def check(tree, base=None):
+    src = os.path.join(tree, "src", "main", "kotlin")
+    if not os.path.isdir(src):
+        raise FileNotFoundError(f"no src/main/kotlin under {tree}")
+    base_src = os.path.join(base, "src", "main", "kotlin") if base else None
+    if base_src and not os.path.isdir(base_src):
+        raise FileNotFoundError(f"no src/main/kotlin under the base {base}")
+    files = []
+    for dirpath, _, names in os.walk(src):
+        for name in sorted(names):
+            if name.endswith(".kt"):
+                files.append(os.path.join(dirpath, name))
+
+    parsed = []  # (rel, pkg, imports, code, decls)
+    index = {}   # fqn -> Decl
+    by_pkg = {}  # pkg -> {name: Decl}
+    for path in files:
+        rel = os.path.relpath(path, tree)
+        raw = open(path, encoding="utf-8").read()
+        code = strip_code(raw)
+        m = re.search(r"^\s*package\s+([\w.]+)", code, re.M)
+        pkg = m.group(1) if m else ""
+        if pkg != ROOT_PKG and not pkg.startswith(ROOT_PKG + "."):
+            continue
+        sub = pkg[len(ROOT_PKG) + 1:] if pkg != ROOT_PKG else ""
+        if sub.split(".")[0] in IGNORED_PKGS:
+            # Files the base ships there are not the agent's; a file the agent added there is checked like any other
+            # (and is unplaced), so that code cannot hide in contract or testkit.
+            if base_src is None or os.path.exists(os.path.join(base_src, os.path.relpath(path, src))):
+                continue
+        imports = re.findall(r"^\s*import\s+([\w.]+(?:\.\*)?)(?:\s+as\s+(\w+))?", code, re.M)
+        decls = []
+        for line in code.split("\n"):
+            d = DECL.match(line)
+            if d:
+                mods = d.group(1)
+                public = not re.search(r"\b(private|internal)\b", mods)
+                decls.append(Decl(d.group(3), d.group(2), mods, public, rel, pkg))
+                continue
+            f = TOP_FUN.match(line)
+            if f:
+                public = not re.search(r"\b(private|internal)\b", f.group(1))
+                decls.append(Decl(f.group(3), f.group(2), f.group(1), public, rel, pkg))
+        if pkg == ROOT_PKG:
+            decls = [d for d in decls if d.name not in ROOT_OBJECTS]
+            if not decls:
+                continue  # a root object alone
+        parsed.append((rel, pkg, imports, code, decls))
+        for d in decls:
+            index[d.fqn] = d
+            by_pkg.setdefault(pkg, {})[d.name] = d
+
+    violations = []
+
+    def report(rule, rel, detail):
+        violations.append({"rule": rule, "file": rel, "detail": detail})
+
+    counted = 0
+    for rel, pkg, imports, code, decls in parsed:
+        counted += 1
+        layer, domain = place(pkg)
+        classes = [d for d in decls if d.kind in ("class", "interface", "object", "typealias")]
+        stem = os.path.splitext(os.path.basename(rel))[0]
+        if layer == "data":   # DEC-2026-12-10-21: one set per entity, named after the entity — never broken
+            names = set(by_pkg.get(pkg, {}))
+            for d in classes:
+                if d.name.endswith("Repository"):
+                    ent = d.name[:-len("Repository")]
+                    # DEC-2026-12-11-02: the entity class carries the entity's own name; a stored type the specification gives is the entity as it is
+                    if ent not in names and not re.search(r"(?<![A-Za-z0-9_])" + re.escape(ent) + r"(?![A-Za-z0-9_])", code):
+                        report("entity_unit", rel, f"{d.name} has no class {ent} beside it and does not name a type {ent}: a repository belongs to one entity (one table), and the entity is called {ent}")
+                for suffix in ("CommandService", "QueryService"):
+                    if d.name.endswith(suffix):
+                        ent = d.name[:-len(suffix)]
+                        if ent + "Repository" not in names:
+                            report("entity_unit", rel, f"{d.name} has no {ent}Repository beside it: a service works on one entity through that entity's repository")
+        if layer == "component":
+            known = {d.name for d in index.values() if d.is_type}
+            for why in impure_in_component(code, known):
+                report("component_impure", rel, why)
+
+        # naming that does not depend on the layer
+        for seg in pkg.split("."):
+            if seg.lower() in FORBIDDEN_WORDS:
+                report("naming", rel, f"package segment '{seg}'")
+        for d in classes:
+            if any(w in re.findall(r"[A-Z][a-z]+|[a-z]+", d.name) for w in ("Util", "Utils", "Common", "Helper", "Helpers", "Manager", "Managers")):
+                report("naming", rel, f"class {d.name}")
+        public = [d for d in classes if d.public]
+        if len(public) > 1:
+            report("naming", rel, "more than one public class: " + ", ".join(d.name for d in public))
+        elif len(public) == 1 and public[0].name != stem:
+            report("naming", rel, f"public class {public[0].name} in a file named {stem}.kt")
+
+        if layer is None:
+            report("unplaced", rel, f"package {pkg} is in no layer")
+            continue
+
+        # DEC-2026-12-11-02: the entity class carries the entity's own name, so in the data layer the class <Entity>
+        # that stands beside <Entity>Repository needs no role suffix (it need not be a data class: a JPA entity is not).
+        beside = set(by_pkg.get(pkg, {})) if layer == "data" else set()
+        for d in classes:
+            if layer == "data" and d.name + "Repository" in beside:
+                continue
+            if layer in SUFFIXES and not d.is_type and not d.name.endswith(SUFFIXES[layer]):
+                report("naming", rel, f"{d.name} in {layer} lacks a role suffix ({', '.join(SUFFIXES[layer])})")
+
+        # what this file refers to
+        local = {d.name for d in decls}
+        idents = set(re.findall(r"\b[A-Za-z_]\w*\b", re.sub(r"^\s*(package|import)\s.*$", "", code, flags=re.M)))
+        targets = {}
+        for imp, alias in imports:
+            if imp.endswith(".*"):
+                for name, d in by_pkg.get(imp[:-2], {}).items():
+                    if name in idents:
+                        targets[d.fqn] = d
+            elif imp in index:
+                targets[imp] = index[imp]
+        for name, d in by_pkg.get(pkg, {}).items():
+            if name in idents and name not in local:
+                targets[d.fqn] = d
+        for fq in re.findall(r"\b" + re.escape(ROOT_PKG) + r"(?:\.\w+)+", re.sub(r"^\s*(package|import)\s.*$", "", code, flags=re.M)):
+            parts = fq.split(".")
+            for k in range(len(parts), 3, -1):
+                cand = ".".join(parts[:k])
+                if cand in index:
+                    targets[cand] = index[cand]
+                    break
+
+        me = " / ".join(d.name for d in decls) or stem
+        my_role = next((d.name for d in classes if d.name.endswith(("Repository",) + SERVICE)), None)
+        for d in targets.values():
+            if d.path == rel:
+                continue
+            t_layer, t_domain = place(d.pkg)
+            if t_layer is None:
+                continue  # reported as unplaced where it is declared
+            what = f"{me} -> {d.name} ({t_layer}{'.' + t_domain if t_domain else ''})"
+            is_repo = t_layer == "data" and d.name.endswith("Repository")
+            if is_repo and not (layer == "data" and domain == t_domain):
+                report("repository_access", rel, what)
+            if t_layer != layer:
+                if t_layer not in MAY_REFERENCE[layer]:
+                    report("direction", rel, what)
+                continue
+            if layer in SAME_LAYER_ALLOWED:
+                continue
+            if layer in ("coordinate", "composite"):
+                # DEC-2026-12-11-06: a composite service's own request and result types are types, not
+                # services — "combining happens one layer up, never sideways" is about classes that work.
+                if not d.is_type:
+                    report("same_layer", rel, what)
+                continue
+            # L2: the two tiers
+            if domain != t_domain:
+                if not is_repo:
+                    report("same_layer", rel, what + ": another domain's L2")
+                continue
+            if d.name.endswith(SERVICE):
+                report("same_layer", rel, what + ": a service is referenced only from outside L2")
+            elif is_repo and (my_role is None or my_role.endswith("Repository")):
+                report("same_layer", rel, what + ": only a service of the domain uses its repositories")
+    by_rule = {}
+    for v in violations:
+        by_rule[v["rule"]] = by_rule.get(v["rule"], 0) + 1
+    return {"files": counted, "violations": violations, "by_rule": by_rule}
+
+
+def main(argv):
+    args, base, rest = [], None, argv[1:]
+    while rest:
+        a = rest.pop(0)
+        if a == "--base" and rest:
+            base = rest.pop(0)
+        elif a != "--json":
+            args.append(a)
+    if len(args) != 1:
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        result = check(args[0], base)
+    except Exception as e:  # noqa: BLE001 - any failure to read the tree is an error of the check
+        print(f"structcheck: {e}", file=sys.stderr)
+        return 2
+    if "--json" in argv:
+        print(json.dumps(result, indent=1))
+    else:
+        for v in result["violations"]:
+            print(f"{v['rule']:18} {v['file']}: {v['detail']}")
+        print(f"{result['files']} files, {len(result['violations'])} violations {result['by_rule'] or ''}".rstrip())
+    return 1 if result["violations"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -121,7 +121,7 @@ Les tâches du Worker indiquent le **niveau de raisonnement (reasoning tier)** a
 | **standard** (standard) | Suivre un pattern existant, CRUD sur une seule couche, tests, documentation | Faible | REST Docs, ajout d'un QueryService, documents de KB |
 | **light** (léger) | Recherche de documents, consultation de règles, résumés simples | Le plus bas | Recherche dans la KB, résumés de passation |
 
-> **La correspondance niveau → modèle est de la responsabilité de l'adaptateur d'outil, pas de Core.** (Exemple d'adaptateur — Claude : `deep→Opus`, `standard→Sonnet`, `light→Haiku`. Cette correspondance relève du contexte de l'adaptateur et n'est pas une règle de Core.)
+> **La correspondance niveau → modèle est de la responsabilité de l'adaptateur d'outil, pas de Core.** L'adaptateur Claude garde sa table de correspondance en un seul endroit : `MODEL_TIERS` dans `tools/gen_claude_plugin.py`. Avec `model_tiers: on` dans le manifeste de profil du projet (`.strata/profile.yaml` ; assistant `recommend --model-tiers on`), l'assistant place cette table et les règles d'affectation dans CLAUDE.md. Elle est désactivée par défaut (DEC-2026-12-09-15). Cette correspondance relève du contexte de l'adaptateur et n'est pas une règle de Core.
 
 ### Arbre de décision pour le choix du modèle
 

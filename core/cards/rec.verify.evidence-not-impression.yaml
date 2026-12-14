@@ -10,19 +10,19 @@ card:
     es: La finalización se prueba con evidencia, no con impresión
     fr: L'achèvement se prouve par des preuves, pas par une impression
   claim:
-    en: 'A task is reported done only with the evidence its skill requires: test output, checker exit codes, record ids, file paths. ''It seems right'' and ''it should work'' are not evidence; if the evidence cannot be produced, the report says what was not verified.'
-    ko: 태스크는 그 스킬이 요구하는 증거(테스트 출력, 검사기 종료 코드, 레코드 ID, 파일 경로)와 함께만 완료로 보고한다. '맞아 보인다', '될 것이다' 는 증거가 아니다. 증거를 낼 수 없으면 무엇을 검증하지 못했는지 적는다.
-    ja: タスクはスキルが要求する証拠とともにのみ完了と報告する。
-    zh: 任务只有附带技能所要求的证据才能报告完成。
-    es: Una tarea se reporta hecha solo con la evidencia que su skill exige.
-    fr: Une tâche n'est déclarée terminée qu'avec les preuves exigées par son skill.
+    en: 'A task is reported done only with the evidence its skill requires: test output, checker exit codes, record ids, file paths. ''It seems right'' and ''it should work'' are not evidence; if the evidence cannot be produced, the report says what was not verified. The report also lists what the agent decided without an instruction and what it did differently from the instruction, each with what the instruction was and how the agent came to that judgement; when there was none, it says none.'
+    ko: 태스크는 그 스킬이 요구하는 증거(테스트 출력, 검사기 종료 코드, 레코드 ID, 파일 경로)와 함께만 완료로 보고한다. '맞아 보인다', '될 것이다' 는 증거가 아니다. 증거를 낼 수 없으면 무엇을 검증하지 못했는지 적는다. 보고에는 지시 없이 스스로 정한 것과 지시와 다르게 한 것을, 지시가 무엇이었는지와 그렇게 판단한 경위와 함께 적고, 없으면 '없음' 이라고 적는다.
+    ja: タスクはスキルが要求する証拠とともにのみ完了と報告する。報告には、指示なしに自分で決めたことと指示と違うことをしたことを、指示が何だったかとそう判断した経緯とともに書き、なければ「なし」と書く。
+    zh: 任务只有附带技能所要求的证据才能报告完成。报告还要列出未经指示自行决定的事和与指示不同的做法，写明指示是什么以及作出该判断的经过；没有则写“无”。
+    es: Una tarea se reporta hecha solo con la evidencia que su skill exige. El informe también lista lo que se decidió sin instrucción y lo que se hizo distinto de la instrucción, con cuál era la instrucción y cómo se llegó a ese juicio; si no hubo nada, dice ninguno.
+    fr: Une tâche n'est déclarée terminée qu'avec les preuves exigées par son skill. Le rapport liste aussi ce qui a été décidé sans instruction et ce qui a été fait autrement que l'instruction, avec ce qu'était l'instruction et comment ce jugement a été formé ; s'il n'y en a pas, il dit aucun.
   short_claim:   # 진입 뷰(생성본 Must 절)에 싣는 한 줄 요약 — MB-strata-kit-2026-016
-    en: Report done only with evidence (test output, exit codes, paths); state what was not verified.
-    ko: 완료는 증거(테스트 출력·종료 코드·경로)와 함께만 보고하고, 검증하지 못한 것은 적는다.
-    ja: 完了は証拠(テスト出力・終了コード・パス)と共にのみ報告し、検証できなかったことは書く。
-    zh: 只有附上证据（测试输出、退出码、路径）才报告完成；写明未能验证的内容。
-    es: Informa terminado solo con evidencia (salida de pruebas, códigos de salida, rutas); indica lo que no se verificó.
-    fr: Ne déclarer terminé qu'avec des preuves (sortie des tests, codes de sortie, chemins) ; indiquer ce qui n'a pas été vérifié.
+    en: Report done only with evidence (test output, exit codes, paths); state what was not verified, and what you decided on your own or did differently from the instruction, with why.
+    ko: 완료는 증거(테스트 출력·종료 코드·경로)와 함께만 보고하고, 검증하지 못한 것과 임의로 정한 것·지시와 다르게 한 것은 그 경위와 함께 적는다.
+    ja: 完了は証拠(テスト出力・終了コード・パス)と共にのみ報告し、検証できなかったこと、自分で決めたこと・指示と違うことをしたことは経緯とともに書く。
+    zh: 只有附上证据（测试输出、退出码、路径）才报告完成；写明未能验证的内容，以及自行决定或与指示不同的做法及其经过。
+    es: Informa terminado solo con evidencia (salida de pruebas, códigos de salida, rutas); indica lo que no se verificó y lo que decidiste por tu cuenta o hiciste distinto de la instrucción, con el porqué.
+    fr: Ne déclarer terminé qu'avec des preuves (sortie des tests, codes de sortie, chemins) ; indiquer ce qui n'a pas été vérifié, et ce qui a été décidé seul ou fait autrement que l'instruction, avec pourquoi.
   applies_when:
   - en: Every task completion report
     ko: 모든 태스크 완료 보고
@@ -52,13 +52,14 @@ card:
       fr: La vérification n'est pas négociable ; chaque skill se termine par des exigences de preuve
   counter_examples: []
   verification:
-    en: The completion report lists each validation item of the skill with its evidence or 'not verified'
-    ko: 완료 보고가 스킬의 validation 항목마다 증거 또는 '미검증' 을 적는다
-    ja: 完了報告がスキルの validation 項目ごとに証拠または「未検証」を記す
-    zh: 完成报告逐项列出技能的 validation 条目及证据或“未验证”
-    es: El informe lista cada validación del skill con su evidencia o 'no verificado'
-    fr: Le rapport liste chaque validation du skill avec sa preuve ou « non vérifié »
+    en: The completion report lists each validation item of the skill with its evidence or 'not verified'. At handoff, kb ledger validate compares a tests_passed claim with the handoff's machine-records block (what the harness hooks wrote when tests ran) and warns when no recorded test passed; it also warns when the judgement section has no deviations entry (items, or none)
+    ko: 완료 보고가 스킬의 validation 항목마다 증거 또는 '미검증' 을 적는다. 핸드오프 때 kb ledger validate 가 tests_passed 가 true 인 완료 항목을 핸드오프의 '기계가 남긴 기록' 블록(시험이 돌 때 하네스 훅이 적은 것)과 대조하고, 통과한 시험의 기록이 없으면 경고한다. 판단 과정 절에 deviations 칸(항목 또는 없음)이 없어도 경고한다
+    ja: 完了報告がスキルの validation 項目ごとに証拠または「未検証」を記す。 ハンドオフ時に kb ledger validate が tests_passed が true の項目をハンドオフの「機械が残した記録」ブロック(テスト実行時にハーネスのフックが書いたもの)と照合し、通過したテストの記録がなければ警告する。判断過程の節に deviations 欄(項目またはなし)がなくても警告する
+    zh: 完成报告逐项列出技能的 validation 条目及证据或“未验证”。 交接时 kb ledger validate 将 tests_passed 为 true 的条目与交接文档的“机器留下的记录”块（测试运行时由 harness 钩子写入）对照，没有通过的测试记录时发出警告；判断过程一节缺少 deviations 栏（条目或无）时也会警告
+    es: El informe lista cada validación del skill con su evidencia o 'no verificado'. En el traspaso, kb ledger validate compara una afirmación tests_passed con el bloque de registros de la máquina del traspaso (lo que escribieron los hooks del harness al ejecutarse las pruebas) y avisa cuando no hay ninguna prueba registrada como superada; también avisa cuando la sección de juicio no tiene la entrada deviations (elementos o ninguno)
+    fr: Le rapport liste chaque validation du skill avec sa preuve ou « non vérifié ». Au passage de relais, kb ledger validate compare une affirmation tests_passed au bloc des enregistrements de la machine du relais (ce que les hooks du harness ont écrit quand les tests ont tourné) et avertit quand aucun test enregistré n'a réussi ; il avertit aussi quand la section de jugement n'a pas d'entrée deviations (éléments ou aucun)
   source: core/docs/ko/methodology/verification-tier.md
   strength: must          # should → must 2026-10-28 (사용자 결정, 운영 중인 백엔드 프로젝트의 비협상 규칙과 정합; 헌법 1.1.0)
   supersedes: []
+  # 헌법 1.3.0 (DEC-2026-12-13-03): 임의로 정한 것과 지시와 다르게 한 것을 경위와 함께 보고 — 주장·한 줄 요약·확인 방법 확장
   status: active

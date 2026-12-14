@@ -1,0 +1,70 @@
+# strata-kit backend.go-service enforcement — the profile's convention (profiles/backend.go-service/convention.md):
+# a layer is a directory under internal/, a concern is a package inside it.
+#   - kit imports nothing of this module; platform only kit.
+#   - dataservice imports kit and platform, never another dataservice package.
+#   - coordinate imports dataservice and below, never another coordinate package.
+#   - usecase imports coordinate, dataservice and kit, never another usecase package, never handler.
+#   - handler imports usecase only (and the shared packages).
+#   - No internal package imports cmd; cmd wires everything.
+# Installed as .golangci.yml by tools/install_checks.py, which replaces {{MODULE}} with the module path (go.mod).
+# A package wrapping one outside technology sits beside kit: add it to the rule that lists kit.
+# A project that keeps an older layout (one package per domain with role files) installs the other choice instead:
+#   python3 tools/install_checks.py <project> --choice depguard-rolefiles --set MODULE=<path> --apply
+# Not expressible as imports, left to the compiler and to review: the store type is lowercase, so a use case that
+# reaches a store does not compile; two services of one package using each other.
+# Test files (*_test.go) are left out ("!$test"). Only depguard runs here, so
+# `kb enforce run --family layers -- golangci-lint run ./...` counts layer findings alone; run go vet and the tests separately.
+version: "2"
+linters:
+  default: none
+  enable: [depguard]
+  settings:
+    depguard:
+      rules:
+        kit-knows-nothing-of-this-module:
+          files: ["**/internal/kit/**", "!$test"]
+          deny:
+            - {pkg: "{{MODULE}}/internal/platform", desc: "kit imports nothing of this module"}
+            - {pkg: "{{MODULE}}/internal/dataservice", desc: "kit imports nothing of this module"}
+            - {pkg: "{{MODULE}}/internal/coordinate", desc: "kit imports nothing of this module"}
+            - {pkg: "{{MODULE}}/internal/usecase", desc: "kit imports nothing of this module"}
+            - {pkg: "{{MODULE}}/internal/handler", desc: "kit imports nothing of this module"}
+            - {pkg: "{{MODULE}}/cmd", desc: "internal packages must not import cmd; cmd wires them"}
+        platform-knows-no-concern:
+          files: ["**/internal/platform/**", "!$test"]
+          deny:
+            - {pkg: "{{MODULE}}/internal/dataservice", desc: "platform is below the concerns: it imports only kit"}
+            - {pkg: "{{MODULE}}/internal/coordinate", desc: "platform is below the concerns: it imports only kit"}
+            - {pkg: "{{MODULE}}/internal/usecase", desc: "platform is below the concerns: it imports only kit"}
+            - {pkg: "{{MODULE}}/internal/handler", desc: "platform is below the concerns: it imports only kit"}
+            - {pkg: "{{MODULE}}/cmd", desc: "internal packages must not import cmd; cmd wires them"}
+        data-services-stand-alone:
+          files: ["**/internal/dataservice/**", "!$test"]
+          deny:
+            - {pkg: "{{MODULE}}/internal/dataservice", desc: "a data service never imports another data service: what needs two is a use case or a coordinator"}
+            - {pkg: "{{MODULE}}/internal/coordinate", desc: "a data service imports only kit and platform"}
+            - {pkg: "{{MODULE}}/internal/usecase", desc: "a data service imports only kit and platform"}
+            - {pkg: "{{MODULE}}/internal/handler", desc: "a data service imports only kit and platform"}
+            - {pkg: "{{MODULE}}/cmd", desc: "internal packages must not import cmd; cmd wires them"}
+        coordinators-stand-alone:
+          files: ["**/internal/coordinate/**", "!$test"]
+          deny:
+            - {pkg: "{{MODULE}}/internal/coordinate", desc: "a coordinator never imports another coordinator"}
+            - {pkg: "{{MODULE}}/internal/usecase", desc: "a coordinator imports data services and below"}
+            - {pkg: "{{MODULE}}/internal/handler", desc: "a coordinator imports data services and below"}
+            - {pkg: "{{MODULE}}/cmd", desc: "internal packages must not import cmd; cmd wires them"}
+        use-cases-stand-alone:
+          files: ["**/internal/usecase/**", "!$test"]
+          deny:
+            - {pkg: "{{MODULE}}/internal/usecase", desc: "a use case never imports another use case: move what they share into a coordinator"}
+            - {pkg: "{{MODULE}}/internal/handler", desc: "a use case does not import a handler"}
+            - {pkg: "{{MODULE}}/cmd", desc: "internal packages must not import cmd; cmd wires them"}
+        handlers-see-use-cases-only:
+          files: ["**/internal/handler/**", "!$test"]
+          deny:
+            - {pkg: "{{MODULE}}/internal/dataservice", desc: "a handler imports use cases only"}
+            - {pkg: "{{MODULE}}/internal/coordinate", desc: "a handler imports use cases only"}
+            - {pkg: "{{MODULE}}/cmd", desc: "internal packages must not import cmd; cmd wires them"}
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

@@ -22,7 +22,7 @@ Core には、import・パス・静的解析で検証できる責務の境界だ
 | Primitive UI | Foundation |
 | Semantic Component | Foundation, Contract, Primitive UI |
 | Feature Block | Foundation, Contract, DataState, Primitive UI, Semantic Component |
-| Route Surface | Foundation, Contract, Feature Block, App Shell |
+| Route Surface | Foundation, Contract, DataState（サーバー側の先読みだけ）, Feature Block, App Shell |
 | App Shell | Foundation, Contract, DataState, Primitive UI, Semantic Component |
 
 ## Variants
@@ -114,7 +114,7 @@ URL の入口、route params、権限の境界、画面の組み立てを担当�
 **ルール:**
 - Feature Block を配置します — 原則として Section 1 つ。2 つ以上なら `{RouteName}Page` の組み立てコンポーネントを置きます。この組み立てコンポーネントは、どこに置かれても（routes でも features でも）Route Surface です — layer-map ではそのマッピングを Feature Block のマッピングより前に置きます。
 - 再利用可能な UI として export しません。
-- transport の直接呼び出しは禁止です。DataState フックの呼び出しも禁止です — `can_reference` に DataState がありません。
+- transport の直接呼び出しは禁止です。DataState はサーバー側の先読みにだけ使います — キーファクトリと DataState の照会オプションで `queryClient.prefetchQuery` を呼び、`HydrationBoundary` で渡します。クライアントの DataState フック（`use…Query`、`use…Mutation`）と変更の呼び出しは禁止で、diff ルール `no-client-datastate-in-route` が新しい行を検査します（DEC-2026-12-09-12）。
 
 ルーターごとのファイルルールは Core ではなく、フレームワークの convention で定義します。
 

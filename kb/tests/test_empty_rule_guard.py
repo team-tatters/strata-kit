@@ -56,7 +56,7 @@ class LayerHookTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def kb(self, *args, payload=None):
-        return subprocess.run(["python3", str(KB), *args], input=json.dumps(payload) if payload else None, cwd=self.repo,
+        return subprocess.run([sys.executable, str(KB), *args], input=json.dumps(payload) if payload else None, cwd=self.repo,
                               capture_output=True, text=True)
 
     def edit(self, rel):

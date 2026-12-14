@@ -1,0 +1,294 @@
+{
+  "meta": {
+    "title": "strata-kit — un kit méthodologique où les règles faites pour vous tiennent d'une session à l'autre",
+    "description": "strata-kit traite comme des données les règles pour travailler avec des agents. Ce que vous choisissez pour votre projet et votre équipe est conservé dans des fichiers avec sa raison, pour qu'une nouvelle session, un autre agent ou une personne parte des mêmes réglages et des mêmes traces. Fonctionne avec Claude Code, Codex et les agents qui lisent AGENTS.md. Licence MIT."
+  },
+  "nav": {
+    "skip": "Aller au contenu",
+    "home": "Accueil strata-kit",
+    "docs": "Documentation",
+    "tour": "Visite",
+    "github": "GitHub",
+    "language": "Langue"
+  },
+  "hero": {
+    "title": "Des règles faites pour vous, toujours en place quand la session change",
+    "lede": "strata-kit traite comme des données les règles pour travailler avec des agents. Ce que vous choisissez, désactivez ou ajoutez pour votre projet, votre équipe et vos propres habitudes est conservé dans des fichiers avec sa raison, et une nouvelle session, un autre agent ou une personne part des mêmes réglages et des mêmes traces. Les contrôles enveloppent les outils que vous utilisez déjà et y ajoutent des niveaux et une trace ; l'historique du travail vit hors du dépôt de code.",
+    "runsOn": "Fonctionne d'abord avec Claude Code, et aussi avec Codex et tout agent qui lit AGENTS.md et SKILL.md.",
+    "primary": "Lire la documentation",
+    "secondary": "Code source sur GitHub"
+  },
+  "strata": {
+    "label": "Dans le vault, trois sortes de traces se déposent en couches. Une nouvelle session est une rupture entre les couches, et la trace la recoud d'un bord à l'autre.",
+    "vault": "vault",
+    "index": "Index",
+    "indexNote": "généré, jamais modifié à la main",
+    "living": "Documents vivants",
+    "livingNote": "un par sujet, mis à jour sur place",
+    "worklog": "Journal de travail",
+    "worklogNote": "ne fait que s'allonger",
+    "fault": "nouvelle session",
+    "tagline": "Work in layers. Keep the thread."
+  },
+  "install": {
+    "heading": "Installer en une ligne",
+    "body": "Le script vérifie git, Python 3.11+ et uv, récupère le kit (ou met à jour en fast-forward un clone existant), crée un vault, puis installe ou met à jour le plugin Claude Code et les skills Codex s'il trouve ces applications. Il affiche chaque commande exécutée. Les fichiers déjà présents dans votre vault restent tels quels, et la configuration de votre shell ne change que si vous ajoutez --write-rc. Pour mettre à jour, relancez la même ligne.",
+    "needs": "Nécessite Python 3.11+, git et uv.",
+    "copy": "Copier",
+    "copyLabel": "Copier la commande d'installation",
+    "copied": "Copié",
+    "copyFailed": "Sélectionnez la ligne pour la copier",
+    "other": "Installer pas à pas",
+    "channelsHeading": "Où il s'installe",
+    "channels": [
+      {
+        "app": "Claude Code",
+        "how": "Deux lignes de plugin (le script les lance pour vous) — skills, hooks de début de session et d'avant compaction, le moteur, le serveur MCP"
+      },
+      {
+        "app": "Codex",
+        "how": "Le script copie les skills dans ~/.codex/skills ; l'assistant écrit AGENTS.md"
+      },
+      {
+        "app": "Autres applications qui lisent AGENTS.md",
+        "how": "Elles lisent les mêmes règles dans l'AGENTS.md écrit par l'assistant et utilisent le moteur en ligne de commande"
+      }
+    ]
+  },
+  "does": {
+    "heading": "Cinq différences",
+    "items": [
+      {
+        "title": "Les règles sont des données",
+        "body": "Les règles du travail sont des cartes avec une force (must, should, may), les cas où elles s'appliquent et ceux où elles ne s'appliquent pas, des preuves, des contre-exemples et la manière de les vérifier. Les fichiers de consignes sont régénérés à partir des cartes : quand une règle change, les consignes suivent, et ce que votre projet a choisi reste tel quel.",
+        "limit": "Au bout du compte, l'agent lit les consignes générées comme du texte. Les données facilitent l'entretien et la génération des règles ; à elles seules, elles ne font pas que l'agent les respecte mieux."
+      },
+      {
+        "title": "Les contrôles tournent, et leurs résultats sont conservés",
+        "body": "Il enveloppe les vérificateurs que vous utilisez déjà (ArchUnit, dependency-cruiser, depguard, clippy…) sans les modifier, décide par niveau si un résultat avertit ou bloque, et consigne chaque exécution. Une exécution où le vérificateur a planté ou n'a rien examiné n'est jamais consignée comme propre. Les tests, vérifications et builds que l'agent lance sont notés avec leur résultat par un hook, pas par le modèle, et leur résumé passe dans la passation à la fermeture de la session. Si une passation dit que les tests ont réussi sans trace d'une réussite, une vérification avertit.",
+        "limit": "C'est le vérificateur enveloppé qui bloque, pas le kit lui-même. Le hook de couches qui agit pendant l'édition s'installe projet par projet. Le hook ne note que la commande et son résultat ; il ne sait pas quels fichiers cette commande a vérifiés."
+      },
+      {
+        "title": "Le travail continue quand la session s'interrompt",
+        "body": "À l'ouverture d'une session, un en-tête montre le projet, les cartes à respecter la prochaine chose à faire, et les ordres ouverts avec leur avancement ; avant que le contexte soit compacté, l'avancement est écrit dans un fichier. Une passation ne se ferme que lorsque chaque travail inachevé dit ce qui le bloque. Un hook consigne aussi si l'en-tête est réellement parvenu à la session, ce qui permet de retrouver plus tard une session qui n'a jamais reçu ses consignes.",
+        "limit": "Ce qui permet de reprendre, ce sont les traces du vault. Une session qui n'a laissé aucune trace ne se poursuit pas."
+      },
+      {
+        "title": "Un profil pour chaque pile technique",
+        "body": "Les couches sont définies par leur rôle, et la façon dont ce rôle apparaît en Kotlin, Go, Rust, NestJS, Next.js et SwiftUI — et ce qui le fait respecter — suit les conventions propres à chaque langage. Un profil qui n'a pas encore de vérificateur pour le faire respecter le dit dans ses consignes.",
+        "limit": "Active signifie qu'un vérificateur a tourné sur un vrai projet et laissé une trace ; ces projets appartiennent encore à une seule personne. Le profil NestJS n'installe aucune vérification de couches."
+      },
+      {
+        "title": "Le dépôt partagé reste propre",
+        "body": "Les traces de session, les tâches et les documents de connaissance s'accumulent dans le vault, hors du dépôt de code ; le dépôt ne garde que les consignes du projet et les contrôles de CI. Il existe aussi une disposition pour un usage en solo, qui ne commite rien dans le dépôt de l'équipe.",
+        "limit": "Garder les traces hors du dépôt oblige à les synchroniser à part, et elles évoluent séparément des branches."
+      }
+    ]
+  },
+  "fit": {
+    "heading": "Ajustez les règles à vous, et gardez ce que vous avez ajusté",
+    "lede": "La personnalisation et une gestion de configuration durable sont au cœur de cette méthodologie. Tout ce que vous changez est un fichier : mettre le kit à jour conserve vos choix, et vous pouvez toujours retrouver pourquoi ils ont été faits.",
+    "items": [
+      {
+        "title": "Dans un projet",
+        "body": "Choisissez un profil, désactivez des cartes should en donnant la raison, reclassez une arborescence existante avec un plan de couches, et fixez les niveaux de contrôle et les contraintes propres au projet."
+      },
+      {
+        "title": "Pour vous",
+        "body": "Les habitudes qui traversent plusieurs projets deviennent vos propres skills. Si vous remplacez une skill du cœur, l'en-tête de session le signale toujours."
+      },
+      {
+        "title": "Dans le kit",
+        "body": "Un nouveau profil de langage ou une nouvelle carte s'ajoute au kit. Un profil commence en draft et devient active une fois que son vérificateur a tourné sur un vrai projet."
+      }
+    ],
+    "link": "Personnalisation et gestion de configuration",
+    "limit": "Il n'existe pas encore de couche utilisateur pour vos propres profils ; aujourd'hui, on en ajoute un en forkant le kit ou en y contribuant."
+  },
+  "parts": {
+    "heading": "Les pièces du kit",
+    "lede": "Chaque partie du cœur a ses propres règles de conduite.",
+    "cards": {
+      "title": "Cartes de recommandation",
+      "body": "Les règles du travail. Chaque carte comporte une affirmation, une force (must, should ou may), les cas où elle s'applique et ceux où elle ne s'applique pas, des preuves, des contre-exemples et la manière de la vérifier. Huit règles de base s'appliquent à tous les projets.",
+      "link": "Cartes et règles de base"
+    },
+    "skills": {
+      "title": "Skills",
+      "body": "Les procédures que l'agent suit : 16 skills de base en six langues, plus des packs optionnels d'idéation et de design. La rétrospective et l'idéation ne sont pas des étapes du flux de travail, mais ce que vous appelez quand vous en avez besoin ; l'agent donne des questions et des traces, pas de conclusions ni d'idées à votre place. À l'ouverture d'une session, un en-tête montre le projet, ses cartes must et la prochaine action, et la skill d'entrée oriente votre demande vers la skill qui en a la charge.",
+      "link": "Les skills et le déroulement du travail"
+    },
+    "roles": {
+      "title": "Rôles",
+      "body": "Six rôles se partagent le travail : builder, worker, reviewer, supporter, operator et librarian. Chacun a ce qu'il peut et ne peut pas faire.",
+      "link": "Vue d'ensemble"
+    },
+    "profiles": {
+      "title": "Profils",
+      "body": "Un ensemble pour une pile technique : les couches qu'il déclare, le vérificateur qui les fait respecter et les cartes qu'il active. L'assistant de guidage lit votre projet, propose un profil et écrit AGENTS.md et CLAUDE.md une fois que vous l'approuvez.",
+      "active": "Actif",
+      "draft": "Brouillon",
+      "meaning": "Actif signifie que le profil est utilisé sur un vrai projet, et que son vérificateur de couches y a tourné et laissé une trace.",
+      "link": "Tous les profils"
+    }
+  },
+  "compare": {
+    "heading": "Ce qui le distingue des outils semblables",
+    "lede": "Nous n'avons comparé que la forme de quatre harnais et méthodologies d'agents très utilisés. Ce n'est pas un verdict sur le meilleur, seulement la façon dont chacun répond aux mêmes questions. Ils sont désignés par leur type plutôt que par leur nom.",
+    "cols": [
+      "",
+      "Bibliothèque de skills",
+      "CLI pilotée par les spécifications",
+      "Agile multi-agents",
+      "Consignes d'IDE",
+      "strata-kit"
+    ],
+    "rows": [
+      {
+        "label": "Forme des règles",
+        "cells": [
+          "Texte (fichiers de skills)",
+          "Texte (constitution, modèles)",
+          "Texte (skills d'agents)",
+          "Texte + conditions de chargement",
+          "Données (force, conditions, contre-exemples, vérification)"
+        ]
+      },
+      {
+        "label": "Contrôles",
+        "cells": [
+          "Règles de processus dans la session",
+          "Revue humaine entre les étapes",
+          "Revue humaine",
+          "Des hooks automatisent des actions",
+          "Enveloppe les vérificateurs existants avec niveaux et trace"
+        ]
+      },
+      {
+        "label": "Continuité entre sessions",
+        "cells": [
+          "Consignes rechargées au début et après compaction",
+          "Fichiers d'artefacts",
+          "Artefacts, tickets",
+          "Fichiers de consignes fixes",
+          "En-tête, passation, registre, instantané avant compaction"
+        ]
+      },
+      {
+        "label": "Où vivent les artefacts",
+        "cells": [
+          "Dans le dépôt",
+          "Dans le dépôt",
+          "Dans le dépôt",
+          "Dans le dépôt + global",
+          "Hors du dépôt (vault)"
+        ]
+      },
+      {
+        "label": "Personnalisation",
+        "cells": [
+          "Fork",
+          "Presets, extensions, catalogues",
+          "Modules, surcharges personnelles",
+          "Fichiers globaux et d'espace de travail",
+          "Choix du projet, couche de skills utilisateur, contributions au kit"
+        ]
+      }
+    ],
+    "note": "Vérifié le 2026-12-09 d'après la documentation publique de chaque outil. Les autres outils sont en avance sur l'étendue des profils et sur une structure que la communauté élargit."
+  },
+  "effect": {
+    "heading": "L'effet, uniquement en chiffres comptés dans les traces",
+    "lede": "Aucun des outils comparés ne publie d'effets mesurés sur du travail réel ; la plupart s'en remettent aux témoignages et aux indicateurs de popularité. Même dans une étude contrôlée, le ressenti des développeurs et la mesure allaient en sens inverse. Nous laissons donc de côté les impressions et ne montrons que des essais menés dans les mêmes conditions et des tendances comptées dans les traces, chacun avec sa portée.",
+    "figures": [
+      {
+        "value": "24 / 46",
+        "label": "scènes de test qui échouaient sans la skill et passaient avec elle",
+        "note": "Même modèle, exécutions isolées : avec la skill et sans la skill ont été comparées."
+      },
+      {
+        "value": "8–14 → 0–2",
+        "label": "violations de structure restantes dans une tâche de 16 sessions — sans le kit contre avec le kit, sur les trois modèles Haiku · Sonnet · Opus",
+        "note": "Même tâche, même modèle. La réussite aux tests cachés reste la même (104 à 108 sur 108), et le coût, environ 1,8 à 2 fois (1,1 à 1,7 fois pour Opus), vient de la quantité de code découpé en couches."
+      },
+      {
+        "value": "8,3 → 0",
+        "label": "violations de structure restantes dans un projet Go qui avait déjà une structure — moyenne sans le kit contre les six exécutions avec le kit",
+        "note": "go test exécute le contrôle de structure du profil. NestJS, contrôlé de la même façon, a donné sur les six exécutions 47 à 52 composants injectables et 0 violation."
+      },
+      {
+        "value": "0,88 → 0,30",
+        "label": "part du travail restant que la session suivante a retrouvée, quand on retire la dernière passation",
+        "note": "Six points de passation d'un vault réel (deux projets) × deux exécutions, en lecture seule, sans personne présente. La notation a été faite par un seul Claude, sans connaître la condition. Sur un troisième projet, c'était 0,83 → 0,24."
+      },
+      {
+        "value": "1,614",
+        "label": "violations de sens entre couches trouvées en une seule exécution du vérificateur de couches sur un backend qui n'avait aucun contrôle",
+        "note": "Une dette structurelle que la revue humaine avait laissé passer, rendue visible sous forme de chiffre. C'est ce qui a été trouvé, pas ce qui a été corrigé."
+      },
+      {
+        "value": "68 → 0",
+        "label": "violations de couches dans un outil en ligne de commande, sur quatre exécutions après l'arrivée du vérificateur",
+        "note": "La portée des règles a été ajustée au projet, et les violations restantes ont été corrigées dans le code pour arriver à 0."
+      },
+      {
+        "value": "1,100+",
+        "label": "enregistrements de décision conservés dans plusieurs projets, avec environ 450 traces de session",
+        "note": "Les décisions remplacées représentaient 5 à 10 % par projet. Quand une décision change, l'ancien enregistrement reste, avec une marque de remplacement."
+      }
+    ],
+    "methodHeading": "Publié chaque mois, sous la même forme",
+    "method": [
+      "Une ligne de portée : qui, quels projets, période, révision du kit, nombre de sessions. Sans groupe de comparaison, on le dit.",
+      "Une tranche contrôlée : les mêmes tâches menées sans le kit et avec, plusieurs fois sur le même modèle. C'est la seule partie qui puisse dire si cela aide.",
+      "Des tendances comptées dans les traces : sessions démarrées à partir d'une passation, décisions remplacées et leur âge, évolution des violations relevées, commits annulés et tâches rouvertes.",
+      "Ce que cela ne montre pas : aucun usage en équipe, aucune reproduction extérieure, et l'effet de sélection dû au fait que le créateur est aussi l'utilisateur."
+    ],
+    "note": "Les données brutes (YAML) sont publiées à côté de chaque rapport pour que chacun puisse recompter avec les mêmes commandes. Faites le compte sur votre projet et dites-le-nous.",
+    "link": "Contrôles et niveaux"
+  },
+  "tour": {
+    "heading": "L'apprendre sur un projet d'exemple",
+    "lede": "La visite mène un projet d'exemple du début à la fin, un concept par leçon. Chaque leçon donne la commande à lancer ou les mots à dire à l'agent, et la sortie attendue.",
+    "colCourse": "Parcours",
+    "colProject": "Projet d'exemple",
+    "colLearn": "Ce que vous apprenez",
+    "colNeeds": "Il vous faut",
+    "courses": [
+      {
+        "name": "Parcours commun",
+        "project": "shop-docs, des guides sur les commandes, paiements et remboursements",
+        "learn": "La méthode entière, de l'installation au plan, à la spécification, à la décision, à la construction, à la vérification et à la passation, jusqu'à la session suivante",
+        "needs": "Python 3.11+, git, uv, Claude Code"
+      },
+      {
+        "name": "Parcours web",
+        "project": "shop-web, un écran de commande en Next.js",
+        "learn": "Choisir un profil, les couches frontend, le vérificateur de couches et le contrat de design",
+        "needs": "Le parcours commun et Node.js"
+      },
+      {
+        "name": "Parcours API",
+        "project": "shop-api, un service de commandes en Kotlin et Spring",
+        "learn": "Les couches CQRS, les contrôles ArchUnit et des règles optionnelles comme la suppression logique",
+        "needs": "Le parcours commun, un JDK et Gradle"
+      }
+    ],
+    "start": "Commencer le parcours commun",
+    "note": "Commencez par le parcours commun. Les 18 leçons des trois parcours sont toutes écrites à partir de sorties réellement exécutées dans un environnement temporaire."
+  },
+  "limits": {
+    "heading": "État actuel",
+    "items": [
+      "Les effets ont été mesurés en comparant, dans les mêmes conditions, une tâche de 16 sessions portée en Kotlin · NestJS · Go · Rust, avec Claude Haiku · Sonnet · Opus et Gemini.",
+      "Sur les 8 profils, 5 sont active ; service Go · NestJS · Rust sont draft. Ces trois profils draft ont eux aussi un contrôle de structure qui fait respecter les couches.",
+      "Nous recommandons aux nouvelles équipes de commencer avec tous les contrôles en advisory et de ne relever un niveau qu'après avoir regardé les chiffres."
+    ]
+  },
+  "footer": {
+    "by": "by Tatters Lab",
+    "license": "Open source sous licence MIT.",
+    "quilt": "Quilt, l'orchestrateur aux côtés duquel strata-kit a été construit",
+    "docsNote": "La documentation existe en six langues ; le coréen est la version originale."
+  }
+}

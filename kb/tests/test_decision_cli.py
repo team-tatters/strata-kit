@@ -84,3 +84,55 @@ class WithdrawnSupersederTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DecisionIdAcrossRefsTest(unittest.TestCase):
+    """Numbering skips ids held by other local branches and fetched remote refs, not only this checkout's records —
+    ids collided three times between branches. Outside git it numbers from the checkout alone."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self.tmp.name)
+        self.dec = self.project / ".strata" / "decisions"
+        self.dec.mkdir(parents=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, *args: str) -> None:
+        subprocess.run(["git", "-C", str(self.project), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                       check=True, capture_output=True)
+
+    def ids(self) -> list[str]:
+        return sorted(f.name[:17] for f in self.dec.glob("DEC-*.yaml"))
+
+    def test_outside_git_numbers_from_checkout(self):
+        self.assertEqual(_add(self.project).returncode, 0)
+        self.assertEqual(_add(self.project, "--slug", "second").returncode, 0)
+        self.assertEqual(self.ids(), ["DEC-2026-10-30-01", "DEC-2026-10-30-02"])
+
+    def test_skips_ids_on_other_branch_and_remote_ref(self):
+        self.git("init", "-q", "-b", "main")
+        (self.dec / ".keep").write_text("")   # the records directory survives checkouts
+        self.git("add", "-A"); self.git("commit", "-q", "-m", "init")
+        self.git("checkout", "-q", "-b", "feature")
+        (self.dec / "DEC-2026-10-30-01-on-feature.yaml").write_text("decision:\n  id: DEC-2026-10-30-01\n")
+        self.git("add", "-A"); self.git("commit", "-q", "-m", "feature decision")
+        self.git("checkout", "-q", "-b", "pushed", "main")
+        (self.dec / "DEC-2026-10-30-02-on-remote.yaml").write_text("decision:\n  id: DEC-2026-10-30-02\n")
+        self.git("add", "-A"); self.git("commit", "-q", "-m", "remote decision")
+        self.git("update-ref", "refs/remotes/origin/pushed", "HEAD")
+        self.git("checkout", "-q", "main")
+        self.git("branch", "-q", "-D", "pushed")   # only the remote-tracking ref holds 02 now
+        self.assertEqual(self.ids(), [])
+        r = _add(self.project)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.ids(), ["DEC-2026-10-30-03"])
+
+    def test_unrelated_dates_on_other_branches_do_not_count(self):
+        self.git("init", "-q", "-b", "main")
+        (self.dec / "DEC-2026-10-29-01-old.yaml").write_text("decision:\n  id: DEC-2026-10-29-01\n")
+        self.git("add", "-A"); self.git("commit", "-q", "-m", "init")
+        r = _add(self.project)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("DEC-2026-10-30-01", self.ids())

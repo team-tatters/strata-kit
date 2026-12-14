@@ -8,7 +8,7 @@ status: active
 
 # 표현 예시
 
-> `python3 -m kb taste expression <이 파일> --show` 가 계산값을 보인다. 원값은 한 곳에만 있고, 기법은 원값의 이름과 관계식으로만 적는다.
+> `"$STRATA_PYTHON" "$STRATA_KIT/kb" taste expression <이 파일> --show` 가 계산값을 보인다. 원값은 한 곳에만 있고, 기법은 원값의 이름과 관계식으로만 적는다.
 
 ## 원값
 

@@ -1,0 +1,14 @@
+//! The profile's layer check, carried by `cargo test` (strata-kit, profiles/service.rust/enforcement).
+//! It runs tools/strata/check_rust_layers.py on this crate: the layer modules keep their direction, and a use case
+//! does not reference another use case. When it fails, change the design, not the check.
+use std::process::Command;
+
+#[test]
+fn layer_modules_keep_their_direction() {
+    let out = Command::new("python3")
+        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/tools/strata/check_rust_layers.py"))
+        .arg(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .expect("python3 runs the layer check");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stdout));
+}

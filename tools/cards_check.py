@@ -74,6 +74,9 @@ def main() -> int:
     print(f"cards check: {len(cards)} cards, {len(const.get('articles', []))} articles, {len(profiles)} profiles, {len(errs)} errors")
     return 2 if errs else 0
 
+CONVENTION_MAX_LINES = 50   # the same number as tools/wizard.py
+
+
 def check_profile(root: Path, path: Path, cards: dict) -> list[str]:
     pr = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("profile")
     if not isinstance(pr, dict): return ["no 'profile' root"]
@@ -94,11 +97,28 @@ def check_profile(root: Path, path: Path, cards: dict) -> list[str]:
     if not isinstance(pr.get("layers"), str): out.append("layers must be a string")
     for f in ("enforcement", "cards_default", "cards_excluded"):
         if not isinstance(pr.get(f), list): out.append(f"{f} must be a list")
+    ch = pr.get("enforcement_choices")
+    if ch is not None:
+        tmpl = {x.name[:-len(".template")] for x in (path.parent / "enforcement").glob("*.template")}
+        if not isinstance(ch, list) or not all(isinstance(g, list) and len(g) >= 2 for g in ch):
+            out.append("enforcement_choices must be a list of groups of two or more template names")
+        else:
+            out += [f"enforcement_choices: no top-level template {n}.template" for g in ch for n in g if n not in tmpl]
     for f in ("cards_default", "cards_excluded"):
         for cid in pr.get(f) or []:
             if cid not in cards: out.append(f"{f}: unknown card {cid}")
     for src in [re.sub(r"\s*\(.*\)\s*$", "", x).strip() for x in str(pr.get("source") or "").split(",") if x.strip()]:
         if not (root / src).exists(): out.append(f"source path {src} does not exist")
+    # DEC-2026-12-10-01: the convention body a profile injects into the generated guidance, with the
+    # four things an agent needs in place: where each layer lives, names, what may reference what, and the check
+    for conv in sorted(path.parent.glob("convention*.md")):
+        lines = conv.read_text(encoding="utf-8").strip().splitlines()
+        text = "\n".join(lines)
+        # the body is written in full sentences and is not trimmed to a line count (DEC-2026-12-10-18): no length error
+        for head in ("### Layers", "### Names", "### Check"):
+            if head not in lines: out.append(f"{conv.name}: section {head!r} missing")
+        if not any(l.startswith("|") and "May reference" in l for l in lines): out.append(f"{conv.name}: no table with a 'May reference' column")
+        if re.search(r"\b(full text|see|read) [^.\n]*\bdocs?/", text, re.I): out.append(f"{conv.name}: points at a document instead of stating the rule")
     return out
 
 

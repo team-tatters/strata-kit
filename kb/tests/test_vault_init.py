@@ -50,6 +50,17 @@ class VaultInitTest(unittest.TestCase):
             r = subprocess.run([sys.executable, str(KIT / "kb"), *args], cwd=self.tmp.name, env=env, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f"{args}: {r.stdout[-400:]} {r.stderr[-400:]}")
 
+    def test_index_builds_without_warnings_and_toc_names_the_project(self):
+        # the category _index.md files had no frontmatter (type 'unknown' warned on every build) and toc.yaml kept
+        # the {project-name} placeholder
+        import yaml
+        vault_init.init(self.root, "demo")
+        self.assertEqual(yaml.safe_load((self.root / "projects/demo/_meta/toc.yaml").read_text())["project"], "demo")
+        env = {**os.environ, "STRATA_VAULT": str(self.root)}
+        r = subprocess.run([sys.executable, str(KIT / "kb"), "build-index"], cwd=self.tmp.name, env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout[-400:] + r.stderr[-400:])
+        self.assertIn("검증: 경고 0 / 에러 0", r.stdout)
+
     def test_bad_project_name_is_refused(self):
         with self.assertRaises(SystemExit):
             vault_init.main([str(self.root), "--project", "My Project"])

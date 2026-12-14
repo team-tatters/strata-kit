@@ -23,6 +23,7 @@ profile:
     languages:    { type: list, items: string }
   layers:         { type: string }  # the layer story in one line; "none declared; …" when the profile has none
   enforcement:    { type: list, items: string }   # tools that enforce the layers (templates under profiles/<id>/enforcement/)
+  enforcement_choices: { type: list, items: { type: list, items: string }, optional: true }   # groups of alternative top-level templates (names without .template); a project installs one of each group
   cards_default:  { type: list, items: string }   # card ids (core/cards/<id>.yaml) turned on with the profile
   cards_excluded: { type: list, items: string }   # card ids this profile never proposes
   source:         { type: string }  # kit paths the profile is distilled from, comma separated; each must exist (a trailing (note) is allowed)
