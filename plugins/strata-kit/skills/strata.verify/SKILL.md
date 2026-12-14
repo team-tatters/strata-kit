@@ -36,7 +36,7 @@ skill:
   - 'evidence cannot be produced in this environment: report ''not verified'' with what would produce it'
   - 'the command runs elsewhere (CI, a remote host): cite that run (id or URL) as the evidence; it is not recorded locally'
 ```
-<!-- strata-kit adapter | core_revision: 0d3ba58d5ec4 | locale: all | 2026-12-14 -->
+<!-- strata-kit adapter | core_revision: 473709e6350b | locale: all | 2026-12-14 -->
 
 > Language: the session header names the locale (`locale xx`). When it is not `en`, read `i18n/<xx>.md` in this skill's folder and follow it in place of the body below — the same steps, translated.
 

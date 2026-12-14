@@ -13,7 +13,7 @@
 // That layout is the public projection's. In the development repository the folder next to site/ is public/docs,
 // laid out for writing (en/, ko/, WRITING.md) with draft pages that only the projection pairs up, so the site is
 // built from a projection there: tools/project_public.py preview --out DIR, then build in DIR/site.
-import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PREFIXED } from '../src/i18n/docs-locales.mjs';
 
@@ -38,7 +38,37 @@ export function syncDocs(from, content) {
     renameSync(`${en}/${code}`, `${content}/${code}/docs`);
     placed[code] = `${content}/${code}/docs`;
   }
+  for (const dir of Object.values(placed)) addDescriptions(dir);
   return placed;
+}
+
+/** The search summary of a page with no `description` in its front matter: its first paragraph as plain text,
+ * cut at a word boundary to at most `max` characters (SEO 2026-12-14). A page that has one keeps it. */
+export function describe(markdown, max = 155) {
+  const body = markdown.replace(/^---\n[\s\S]*?\n---\n/, '');
+  const para = body.split(/\n\s*\n/).map((b) => b.trim()).find((b) =>
+    b && !/^(#|>|\||```|<|import |:::|- |\* |\d+\. |!\[)/.test(b));
+  if (!para) return '';
+  const text = para.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[`*_]/g, '').replace(/\s+/g, ' ').trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const at = Math.max(cut.lastIndexOf(' '), cut.lastIndexOf('。'), cut.lastIndexOf('，'));
+  return (at > max * 0.6 ? cut.slice(0, at) : cut).replace(/[\s,，、:;—-]+$/, '') + '…';
+}
+
+function addDescriptions(dir) {
+  for (const name of readdirSync(dir, { withFileTypes: true })) {
+    const path = `${dir}/${name.name}`;
+    if (name.isDirectory()) { addDescriptions(path); continue; }
+    if (!/\.mdx?$/.test(name.name)) continue;
+    const src = readFileSync(path, 'utf8');
+    const fm = src.match(/^---\n([\s\S]*?)\n---\n/);
+    if (!fm || /^description:/m.test(fm[1])) continue;
+    const d = describe(src);
+    if (!d) continue;
+    writeFileSync(path, src.replace(/^---\n/, `---\ndescription: ${JSON.stringify(d)}\n`));
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

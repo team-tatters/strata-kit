@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "strata-kit — a methodology kit where the rules you fit to your work carry across sessions",
-    "description": "strata-kit treats the rules for working with agents as data. What you choose for your project and team is kept in files with its reason, so a new session, another agent or a person starts from the same settings and the same records. Runs on Claude Code, Codex and agents that read AGENTS.md. MIT licensed."
+    "title": "strata-kit — agent rules that carry across sessions",
+    "description": "strata-kit keeps the rules for working with AI agents as files with their reasons, so each new session starts from the same settings. Claude Code, Codex. MIT."
   },
   "nav": {
     "skip": "Skip to content",

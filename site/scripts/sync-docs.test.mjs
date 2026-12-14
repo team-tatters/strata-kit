@@ -71,3 +71,13 @@ test('the development layout (en/, ko/, WRITING.md) stops with a pointer to the 
 test('a missing docs folder is reported', () => {
   assert.throws(() => syncDocs('/nonexistent/docs', '/nonexistent/content'), /does not exist/);
 });
+
+test('describe takes the first paragraph as plain text and cuts it at a word', async () => {
+  const { describe } = await import('./sync-docs.mjs');
+  const md = '---\ntitle: T\n---\n\n# Heading\n\n> a note\n\nThe kit keeps [rules](x.md) as `data` and **files**.\n\nSecond.';
+  assert.equal(describe(md), 'The kit keeps rules as data and files.');
+  const long = '---\ntitle: T\n---\n\n' + 'word '.repeat(60);
+  const d = describe(long);
+  assert.ok(d.length <= 155 && d.endsWith('…'), d);
+  assert.equal(describe('---\ntitle: T\n---\n\n# Only a heading\n'), '');
+});

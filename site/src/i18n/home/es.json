@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "strata-kit — un kit de metodología en el que las reglas ajustadas a ti se mantienen de una sesión a otra",
-    "description": "strata-kit trata como datos las reglas para trabajar con agentes. Lo que eliges para tu proyecto y tu equipo queda en archivos junto con su motivo, para que una nueva sesión, otro agente o una persona partan de la misma configuración y los mismos registros. Funciona en Claude Code, Codex y agentes que leen AGENTS.md. Licencia MIT."
+    "title": "strata-kit — reglas para agentes que siguen entre sesiones",
+    "description": "strata-kit guarda las reglas para trabajar con agentes de IA en archivos con su motivo: cada sesión nueva parte de los mismos ajustes. Claude Code, Codex. MIT."
   },
   "nav": {
     "skip": "Saltar al contenido",
