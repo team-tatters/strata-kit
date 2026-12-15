@@ -35,7 +35,7 @@ skill:
   failure_modes:
   - 'the lesson only makes sense with the company''s specific data model: keep it in the work vault and record ''not distilled'' with the reason'
 ```
-<!-- strata-kit adapter | core_revision: 473709e6350b | locale: all | 2026-12-14 -->
+<!-- strata-kit adapter | core_revision: b20125f27813 | locale: all | 2026-12-15 -->
 
 > Language: the session header names the locale (`locale xx`). When it is not `en`, read `i18n/<xx>.md` in this skill's folder and follow it in place of the body below — the same steps, translated.
 

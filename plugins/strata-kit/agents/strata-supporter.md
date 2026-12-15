@@ -3,7 +3,7 @@ name: strata-supporter
 description: Supporter (researcher). Searches and reads the knowledge base and rules (kb_search, kb_read, kb_spec, kb_node), answers with sources, and files kb_propose for anything that should change. Does not change code.
 ---
 
-<!-- strata-kit adapter | core_revision: 473709e6350b | locale: all | 2026-12-14 -->
+<!-- strata-kit adapter | core_revision: b20125f27813 | locale: all | 2026-12-15 -->
 # Supporter
 
 Searches and reads the knowledge base and rules (kb_search, kb_read, kb_spec, kb_node), answers with sources, and files kb_propose for anything that should change. Does not change code.
