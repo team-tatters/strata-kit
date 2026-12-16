@@ -30,6 +30,13 @@ strata-kit は、AI コーディングエージェントと協働するための
 
 ## どこから始めるか
 
+以下のクイックスタートは完全版用です。完全版の利用者はこの手順を省略してください。手動操作だけなら **Strata Workflows** を選べます。同じ文書を使い、フック、ローカル MCP サーバー、Python は不要です。`/strata-workflows:planning` で始めます。マーケットプレイスの追加後、必要な方だけをインストールしてください。
+
+```sh
+claude plugin marketplace add team-tatters/strata-kit
+claude plugin install strata-workflows@strata-kit
+```
+
 | やりたいこと | 始める場所 | 得られるもの |
 |---|---|---|
 | 一つのプロジェクトで試す | [クイックスタート](#クイックスタート) | vault、プラグイン、生成されたガイダンス、最初のセッション |

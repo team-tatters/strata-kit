@@ -33,6 +33,13 @@ Author: n0roo · License: [MIT](LICENSE)
 
 ## Choose where to start
 
+The quick start below installs the full kit. If you already use it, skip this step. For manual workflows only, choose **Strata Workflows** instead. It uses the same documents without hooks, a local MCP server or Python. Start with `/strata-workflows:planning`. After adding the marketplace, install only the edition you need.
+
+```sh
+claude plugin marketplace add team-tatters/strata-kit
+claude plugin install strata-workflows@strata-kit
+```
+
 | You want to | Start with | You get |
 |---|---|---|
 | Try it on one project | [Quick start](#quick-start) | a vault, the plugin, generated guidance and a first session |

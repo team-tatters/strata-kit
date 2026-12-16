@@ -33,6 +33,13 @@ Claude Code 를 우선으로 동작하고, `AGENTS.md` 와 `SKILL.md` 를 읽는
 
 ## 어디서 시작할까
 
+아래 빠른 시작은 전체판을 설치합니다. 이미 전체판을 쓴다면 이 단계는 건너뛰세요. 수동 작업만 필요하면 **Strata Workflows**를 선택하세요. 같은 문서를 사용하며 훅, 로컬 MCP 서버, Python이 필요 없습니다. `/strata-workflows:planning`으로 시작하세요. 마켓플레이스를 추가한 뒤 필요한 판만 설치하세요.
+
+```sh
+claude plugin marketplace add team-tatters/strata-kit
+claude plugin install strata-workflows@strata-kit
+```
+
 | 하고 싶은 것 | 시작할 곳 | 얻는 것 |
 |---|---|---|
 | 프로젝트 하나에 써 보기 | [빠른 시작](#빠른-시작) | vault, 플러그인, 생성된 지침, 첫 세션 |

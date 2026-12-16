@@ -1,0 +1,9 @@
+{
+  "name": "strata-workflows",
+  "version": "0.1.490",
+  "license": "MIT",
+  "author": {
+    "name": "Tatters Lab"
+  },
+  "description": "Seven manual workflows for planning, specifications, decisions, review, verification, handoffs and retrospectives. No local engine required."
+}

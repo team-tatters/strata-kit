@@ -1,0 +1,42 @@
+planning:
+  description: Turn notes, tickets or interviews into a traceable plan with open questions.
+  steps: |
+    1. Identify the audience, outcome and source boundaries. Label each distinct requirement with an ID and a source location. Keep conflicting statements separate.
+    2. Group the facts into scope, exclusions, constraints and unknowns. Separate requests from your suggestions. Identify the smallest decision that would unblock each unknown.
+    3. Return a plan and a compact crosswalk from each ID to a section, deferral or question. Check for dropped facts and flag unresolved conflicts before proposing implementation.
+spec:
+  description: Define observable acceptance criteria for a proposed change or compare a plan with current behavior.
+  steps: |
+    1. State the user outcome, current behavior with evidence, intended change and explicit exclusions. Mark anything inferred.
+    2. For each requirement give a stable ID, preconditions, action and observable result. Include a normal case, a boundary case and a failure or recovery case where applicable.
+    3. Map each ID to a verification method. Call out unresolved decisions and any gap between the requested and observed behavior. Do not treat a proposed check as a passing result.
+decision:
+  description: Draft an architecture decision record and trace the decision it replaces.
+  steps: |
+    1. Find the decision in the supplied context. Distinguish an accepted choice from a proposal. If approval is unclear, keep the status proposed.
+    2. Record context, constraints, alternatives under the same criteria, choice, rationale, consequences and a trigger for revisiting it. Cite the evidence for the choice.
+    3. Identify any earlier decision it replaces. Preserve the earlier record and propose a link in both directions. Return the draft and any missing evidence.
+review:
+  description: Review a change against requirements and report actionable findings with evidence.
+  steps: |
+    1. Establish the change boundary and expected behavior. Trace affected callers and data, including failure paths and backward compatibility.
+    2. For each concrete defect give severity, location, triggering input, expected versus actual result and the smallest useful regression check. Separate risks from reproduced failures.
+    3. Order findings by impact. If none are supported, say so and list coverage gaps. Do not claim an independent reviewer participated unless their review is available.
+verify:
+  description: Check a completion claim against actual evidence and identify unverified requirements.
+  steps: |
+    1. Extract the claims and their acceptance criteria. Match each to evidence for the exact revision or artifact under discussion.
+    2. Report a table of criterion, evidence location, observed result and status (pass, fail, blocked or unverified). Mark stale evidence, missing output and checks of a different revision as unverified.
+    3. Give a readiness verdict limited to the tested scope. For each gap, describe the smallest check that could resolve it. Never invent runs or results.
+handoff:
+  description: Prepare a concise handoff for the next person or session.
+  steps: |
+    1. Capture the objective, current revision if known, agreed constraints and last verified state. Link to the relevant files and evidence.
+    2. Separate completed changes from drafts, uncommitted work and external actions. Give each pending item a blocker and a concrete unblocking condition.
+    3. End with the next safe action, its expected result and when to stop. Check that someone without the conversation could resume from the handoff.
+retro:
+  description: Reconstruct why a decision was made and identify a testable improvement.
+  steps: |
+    1. Rebuild the timeline from available records. Separate what was known at the decision point from what emerged later.
+    2. Compare the chosen approach with a feasible alternative under the original constraints. Identify where the evidence is insufficient and invite the user to correct the account.
+    3. Propose one small experiment, an observable success signal and a review point. Leave unresolved questions open and avoid attributing motives.

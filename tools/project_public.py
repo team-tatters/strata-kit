@@ -21,7 +21,7 @@ and left out, and the site shows the English page in its place (DEC-2026-12-08-0
 and DIR/.strata-projection.yaml records the source revision and the file count.
 
 `build` also generates the Claude Code plugin from the projected tree (tools/gen_claude_plugin.py, engine included) at
-plugins/strata-kit, and .claude-plugin/marketplace.json at the root, so the public repository is its own marketplace:
+plugins/strata-kit, the independent manual skills at plugins/strata-workflows, and .claude-plugin/marketplace.json at the root, so the public repository is its own marketplace:
 `claude plugin marketplace add <owner>/strata-kit` then `claude plugin install strata-kit@strata-kit`
 (DEC-2026-12-09-08). The generated files are deny-scanned too — `scan` generates them into a temporary folder for that;
 a file the plugin copies from the kit is allowed where its source path is allowed.
@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import json
 import re
 import shutil
 import subprocess
@@ -279,6 +280,14 @@ def emit_plugin(repo: Path, rev: str, out: Path, pairs: list[tuple[str, str]]) -
     core_rev = git(repo, "rev-parse", "--short=12", head).strip() + ("+worktree" if rev == WORKTREE else "")
     counts = gen.generate(out, out / PLUGIN_DIR, core_rev, gen.plugin_version(repo, head), files=[d for _, d in pairs])
     gen.write_marketplace(out, core_rev, "./" + PLUGIN_DIR, out / PLUGIN_DIR)
+    # Earlier revisions and fixture repositories may only contain the original adapter.
+    adapter = out / "adapters/claude/workflows.py"
+    if adapter.is_file():
+        workflows = _load(adapter, "projected_workflows")
+        market = json.loads((out / MARKETPLACE).read_text(encoding="utf-8"))
+        entry = workflows.generate(out, market["plugins"][0]["version"])
+        market["plugins"].append(entry)
+        (out / MARKETPLACE).write_text(json.dumps(market, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     counts["bytes"] = gen.tree_size(out / PLUGIN_DIR)
     return counts
 
@@ -292,7 +301,7 @@ def scan_generated(out: Path, m: dict) -> list[dict]:
     """Deny scan over the generated plugin and marketplace (paths and text). A copied kit file is allowed where its
     source is: plugins/strata-kit/pyproject.toml takes pyproject.toml's allow."""
     rules = [(re.compile(d["pattern"], re.I), d) for d in m.get("deny") or []]
-    files = [p for p in sorted((out / PLUGIN_DIR).rglob("*")) if p.is_file()] + ([out / MARKETPLACE] if (out / MARKETPLACE).is_file() else [])
+    files = [p for p in sorted((out / "plugins").rglob("*")) if p.is_file()] + ([out / MARKETPLACE] if (out / MARKETPLACE).is_file() else [])
     hits = []
     for p in files:
         rel = str(p.relative_to(out))
@@ -317,7 +326,7 @@ def plugin_scan(repo: Path, rev: str, m: dict, pairs: list[tuple[str, str]]) -> 
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
         for src, dst in pairs:
-            if dst.startswith(PLUGIN_SOURCES[:5]) or dst in PLUGIN_SOURCES[5:]:
+            if dst.startswith("adapters/claude/") or dst.startswith(PLUGIN_SOURCES[:5]) or dst in PLUGIN_SOURCES[5:]:
                 (tmp / dst).parent.mkdir(parents=True, exist_ok=True)
                 (tmp / dst).write_bytes(read(repo, rev, src))
         counts = emit_plugin(repo, rev, tmp, [(s_, d_) for s_, d_ in pairs if (tmp / d_).is_file()])

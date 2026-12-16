@@ -34,6 +34,13 @@ Autor: n0roo · Licencia: [MIT](LICENSE)
 
 ## Por dónde empezar
 
+El inicio rápido instala la versión completa. Si ya la usas, omite este paso. Para trabajar solo de forma manual, elige **Strata Workflows**. Usa los mismos documentos sin hooks, servidor MCP local ni Python. Empieza con `/strata-workflows:planning`. Tras añadir el marketplace, instala solo la edición que necesites.
+
+```sh
+claude plugin marketplace add team-tatters/strata-kit
+claude plugin install strata-workflows@strata-kit
+```
+
 | Quieres | Empieza por | Obtienes |
 |---|---|---|
 | Probarlo en un proyecto | [Inicio rápido](#inicio-rápido) | un vault, el plugin, la guía generada y una primera sesión |

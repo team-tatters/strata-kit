@@ -30,6 +30,13 @@ strata-kit 是一套与 AI 编程智能体协作的方法论，以工具包的�
 
 ## 从哪里开始
 
+下方快速入门安装的是完整版。已安装完整版的用户可跳过此步骤。如果只需要手动工作流，请选择 **Strata Workflows**。它沿用现有文档，无需钩子、本地 MCP 服务器或 Python。使用 `/strata-workflows:planning` 开始。添加市场后，只安装所需的版本。
+
+```sh
+claude plugin marketplace add team-tatters/strata-kit
+claude plugin install strata-workflows@strata-kit
+```
+
 | 你想要 | 从这里开始 | 你会得到 |
 |---|---|---|
 | 在一个项目上试用 | [快速开始](#快速开始) | 一个 vault、插件、生成的指引和第一次会话 |
