@@ -32,6 +32,15 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(entry, {key: manifest[key] for key in entry})
         self.assertEqual(manifest["license"], "MIT")
         self.assertIn("/strata-workflows:planning", (dest / "README.md").read_text())
+        self.assertEqual(manifest["displayName"], "Strata Workflows")
+        self.assertTrue(manifest["keywords"])
+        self.assertEqual(manifest["supportUrl"], manifest["repository"] + "/issues")
+        self.assertEqual(manifest["homepage"], "https://strata.tatters.io/")
+        readme = (dest / "README.md").read_text()
+        for key in ("privacyPolicyUrl", "termsOfServiceUrl"):
+            guide, anchor = manifest[key].split("#")
+            self.assertEqual(guide, manifest["documentationUrl"])
+            self.assertIn("## " + anchor.replace("-", " "), readme.lower())
         self.assertEqual(entry["name"], "strata-workflows")
         self.assertEqual(len([p for p in dest.rglob("*") if p.is_file()]), 10)
         for name in wf.SKILLS:
@@ -46,7 +55,7 @@ class WorkflowTest(unittest.TestCase):
     def test_reject_unsafe_or_oversize_text(self):
         src = self.root / "adapters/claude/workflows.yaml"
         original = src.read_text()
-        for bad in ["!unsafe", "uvx", "x" * 260000]:
+        for bad in ["!unsafe", "uvx", "https://example.org", "x" * 260000]:
             src.write_text(original + "    " + bad + "\n")
             with self.assertRaises(ValueError):
                 wf.generate(self.root, "1.2.3")

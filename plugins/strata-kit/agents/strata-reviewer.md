@@ -3,7 +3,7 @@ name: strata-reviewer
 description: Reviewer (reviewer). Receives a review packet (level 0 to 4) in a fresh context, checks spec compliance first and code quality second, answers once per packet, and never edits the code under review.
 ---
 
-<!-- strata-kit adapter | core_revision: 68059e1e73c3 | locale: all | 2026-12-16 -->
+<!-- strata-kit adapter | core_revision: ed83bdf3431c | locale: all | 2026-12-16 -->
 # Reviewer
 
 Receives a review packet (level 0 to 4) in a fresh context, checks spec compliance first and code quality second, answers once per packet, and never edits the code under review.

@@ -1,9 +1,25 @@
 {
   "name": "strata-workflows",
-  "version": "0.1.490",
+  "version": "0.1.491",
   "license": "MIT",
   "author": {
     "name": "Tatters Lab"
   },
-  "description": "Seven manual workflows for planning, specifications, decisions, review, verification, handoffs and retrospectives. No local engine required."
+  "description": "Seven manual workflows for planning, specifications, decisions, review, verification, handoffs and retrospectives. No local engine required.",
+  "displayName": "Strata Workflows",
+  "keywords": [
+    "project-planning",
+    "specifications",
+    "architecture-decisions",
+    "code-review",
+    "verification",
+    "session-handoff",
+    "retrospectives"
+  ],
+  "homepage": "https://strata.tatters.io/",
+  "repository": "https://github.com/team-tatters/strata-kit",
+  "documentationUrl": "https://github.com/team-tatters/strata-kit/blob/main/plugins/strata-workflows/README.md",
+  "supportUrl": "https://github.com/team-tatters/strata-kit/issues",
+  "privacyPolicyUrl": "https://github.com/team-tatters/strata-kit/blob/main/plugins/strata-workflows/README.md#privacy-policy",
+  "termsOfServiceUrl": "https://github.com/team-tatters/strata-kit/blob/main/plugins/strata-workflows/README.md#terms-of-use"
 }

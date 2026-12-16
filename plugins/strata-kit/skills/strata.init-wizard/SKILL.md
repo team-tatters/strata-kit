@@ -36,7 +36,7 @@ skill:
     - "diagnosis finds two conflicting profiles with no user choice: stop and ask one question"
     - "proposal.yaml not approved: generate nothing"
 ```
-<!-- strata-kit adapter | core_revision: 68059e1e73c3 | locale: all | 2026-12-16 -->
+<!-- strata-kit adapter | core_revision: ed83bdf3431c | locale: all | 2026-12-16 -->
 
 > Language: the session header names the locale (`locale xx`). When it is not `en`, read `i18n/<xx>.md` in this skill's folder and follow it in place of the body below — the same steps, translated.
 
