@@ -116,6 +116,10 @@ def check(project: Path, session: str) -> tuple[int, list[dict]]:
     entries = _load(evidence_path(project, session))["entries"]
     latest: dict[str, dict] = {}
     for e in entries:
+        # the records hook appends to this file too (source: hook, no fingerprint — kb/records.py): those are
+        # observations of what ran, not evidence tied to the task's files, so check reads only the recorder's entries
+        if e.get("source") == "hook" or "fingerprint" not in e:
+            continue
         latest[e["command"]] = e
     rows = []
     for e in latest.values():

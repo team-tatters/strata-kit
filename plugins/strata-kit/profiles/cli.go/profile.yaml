@@ -20,7 +20,7 @@ profile:
   - go vet
   cards_default: []
   cards_excluded: []
-  source: core/rules/layer-rules.yaml (cli section)
+  source: core/rules/layer-rules.yaml (cli section), profiles/cli.go/docs/en/release.md
   note:
     en: should cards for this profile are written after the must cards; layers listed here become should cards
     ko: 이 프로필의 should 카드는 must 카드 다음에 쓴다. 위 레이어 목록이 should 카드가 된다

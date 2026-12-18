@@ -112,6 +112,7 @@ def note_text(record_file: Path, body: dict, project: str, derived: tuple[str, l
     if body.get("summary"):
         lines.append(f"**Summary** — {str(body['summary']).strip()}\n\n")
     lines.append(_section("Context", body.get("context")))
+    lines.append(_section("Asked", body.get("asked")))  # 사람의 원래 말 (DEC-2026-12-16-06)
     lines.append(_section("Decision", body.get("decision")))
     lines.append(_section("Reason", body.get("reason")))
     # 회고 재료 (DEC-2026-10-30-03)

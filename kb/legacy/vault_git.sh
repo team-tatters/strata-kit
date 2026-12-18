@@ -2,6 +2,7 @@
 # vault-git.sh — vault 동기화 훅 (DEC-2026-08-19-02)
 #   pull:        세션 시작 시 — git pull --ff-only. 실패(충돌/오프라인)해도 세션을 차단하지 않는다.
 #   commit-push MSG [PATH...]: handoff/ledger close 시 — 명시 경로만 stage 해 commit + push. 경로가 없으면 추적 중인 변경만 (add -A 금지, 2026-10-28).
+#     push 가 거부되면(원격과 갈라짐) 경로가 있을 때 kb vault-git publish 로 그 경로만 원격 끝 위에 올린다 (2026.12.16-01 task-09).
 # 항상 exit 0 (훅 원칙: 작업흐름 무저해). 동시 세션은 spinlock으로 직렬화.
 # 예외 하나(MB-strata-kit-2026-049): 올릴 세션 기록(projects/*/sessions/*.md)의 machine 이 이 기계 별칭과 다르면
 # 그 파일을 커밋하지 않고 exit 3 — 다른 기계 이름으로 남은 기록은 되돌리기 어렵다. STRATA_MACHINE_CHECK=warn 이면 경고만.
@@ -89,7 +90,15 @@ case "$CMD" in
       fi
     fi
     if ! git -C "$VAULT" push --quiet 2>/dev/null; then
-      warn "push 실패 (오프라인?) — 다음 동기화 때 재시도됨"
+      if [ "$#" -gt 0 ]; then
+        # 원격과 갈라졌으면 rebase·merge 없이 이 경로만 원격 끝 위에 올린다 (오더 2026.12.16-01 task-09).
+        # 겹치면(원격도 같은 파일을 바꿈) 아무것도 올리지 않고 그 파일을 말한다 — 그 파일의 주인 세션과 푼다.
+        if STRATA_VAULT="$VAULT" "$PY" "$KIT_DIR/kb" vault-git publish "$MSG" "$@"; then :; else
+          warn "push 실패, publish 도 못 함 — 위 출력 참고. 다음 동기화 때 재시도됨"
+        fi
+      else
+        warn "push 실패 (오프라인?) — 다음 동기화 때 재시도됨"
+      fi
     else
       echo "vault push 완료"
     fi

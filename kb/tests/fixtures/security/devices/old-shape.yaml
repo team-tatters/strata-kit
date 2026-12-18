@@ -1,0 +1,9 @@
+# 기기 이름이 없는 옛 모양 — 평평한 items, 대상 이름은 project/environment/name 그대로여야 한다
+version: "0.1"
+origin: manual
+updated: 2026-11-03
+owner: tester
+project: lab
+environment: kiosk
+items:
+  - {name: macOS, version: "26.5", environment: kiosk, kind: os, source: apple-security-releases, identifier: none}

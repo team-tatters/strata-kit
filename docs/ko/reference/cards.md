@@ -27,7 +27,7 @@ generated: true
 | `rec.process.confirm-before-state-change` | must | 상태를 바꾸기 전(파일·커밋·배포·삭제·외부 호출) 목적·영향·되돌림을 보이고 확인받는다. 읽기는 예외. | 모든 세션, 모든 실행 모드 |
 | `rec.session.state-in-files` | must | 상태를 바꾸는 세션은 활성 태스크·진행 상태·핸드오프를 대화가 아니라 파일(로컬 active·vault)에 둔다. 읽기 전용 세션은 남기지 않는다. | 파일이나 외부 상태를 바꾸는 세션(단일 세션·여러 세션·오케스트레이션 모드) |
 | `rec.verify.evidence-not-impression` | must | 완료는 증거(테스트 출력·종료 코드·경로)와 함께만 보고하고, 검증하지 못한 것과 임의로 정한 것·지시와 다르게 한 것은 그 경위와 함께 적는다. | 모든 태스크 완료 보고 |
-| `rec.workflow.worktree-only-with-consent` | must | 단일 체크아웃에서 순차로 일한다. 작업 트리는 제안해 수락받은 뒤에만 만든다. | 자동 모드를 포함한 모든 모드 |
+| `rec.workflow.worktree-only-with-consent` | must | 단일 체크아웃에서 일하되, 병렬이 가능하면 늘 작업 트리를 제안한다(수는 kb worktree plan, 최대 4). 수락 뒤에만 만들고, 추적하고, PR 이 머지되면 지운 뒤 보고한다. | 자동 모드를 포함한 모든 모드 |
 | `rec.backend.cqrs-layers` | should | 코드는 L1 → LM1 → L2 → LM2 → L3 → Route 의 아래 방향으로만 의존한다. 명령과 조회는 별도 경로이고, REST DTO 는 아래 레이어로 내려가지 않는다. 같은 레이어 참조는 선언된 의미 안에서만 허용한다. | 애그리거트가 둘 이상인 Kotlin·Java Spring 서비스 |
 | `rec.context.entry-view-budget` | should | 모든 세션이 행동 전에 읽는 것(AGENTS.md, CLAUDE.md 목차, must 카드 요약)은 12KB 아래로 둔다. 결정 인덱스·레지스트리·노드 페이지는 진입 뷰의 링크로 필요할 때 읽는다. | 모든 프로젝트 |
 | `rec.decision.extract-constraint` | should | 기록된 결정이 코드가 따라야 할 규칙(금지 호출·필수 패턴·레이어 경계)을 낳으면, 같은 세션에서 그 규칙을 프로젝트 constraint-registry 에 결정 id 를 source 로 적어 뽑는다. 그래야 규칙이 결정 본문 안에 머물지 않고 태스크 명세와 리뷰에 닿는다. | 결정 본문이 코드 규칙을 담은 결정 레코드 |

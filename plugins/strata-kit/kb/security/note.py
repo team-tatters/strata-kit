@@ -23,6 +23,7 @@ import yaml
 
 from kb.security import match as M
 from kb.security.generators.lockfile import DEPTH_RANK
+from kb.security.orders import host_of
 from kb.security.store import Store, store_path
 
 MAX_LINES = 40
@@ -122,20 +123,21 @@ def _line(m: dict, rec: dict, day: str, first: str | None = None) -> str:
 
 
 def _grouped(ms: list[dict], recs: dict, day: str, first_of, levels: dict | None = None) -> list[str]:
-    """One line per (vuln_id, grade) when many package targets share a notice — keeps the note readable. levels: match
+    """One line per (vuln_id, grade) when many package targets share a notice — keeps the note readable. Targets on a
+    named device are not folded across devices: each device keeps its own line with its own version. levels: match
     id → priority level, for telling which lines are peers when direct dependencies go first."""
     levels = levels or {}
     groups: dict[tuple, list[dict]] = defaultdict(list)
     for m in ms:
-        groups[(m["vuln_id"], m.get("grade"))].append(m)
+        groups[(m["vuln_id"], m.get("grade"), (m.get("detail") or {}).get("device"))].append(m)
     out = []
-    for (vid, grade), items in groups.items():
+    for (vid, grade, _device), items in groups.items():
         peer = (grade, items[0].get("priority_level") or levels.get(items[0]["id"]))
         if len(items) == 1:
             out.append((_line(items[0], recs.get(items[0]["record_id"], {}), day, first_of(items[0])), peer, _rank(items)))
             continue
         rec = recs.get(items[0]["record_id"], {})
-        hosts = sorted({"/".join(i["target_ref"].split("/")[:2]) for i in items})
+        hosts = sorted({host_of(i["target_ref"], (i.get("detail") or {}).get("device")) for i in items})
         names = sorted({i["target_ref"].split("/")[-1] for i in items})
         head = f"**{GRADE_KO.get(grade, grade)}** · {', '.join(hosts)} — 대상 {len(items)}개({', '.join(names[:5])}{' …' if len(names) > 5 else ''}) · {vid}"
         firsts = sorted({first_of(i) for i in items if first_of(i)})

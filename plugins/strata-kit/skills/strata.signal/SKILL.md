@@ -40,7 +40,7 @@ skill:
   - 'a product-flow indicator would help but the project has none: say which output could be read, and leave writing the read-only command in the project''s indicators.yaml to that project''s session'
   - 'the measurement table and indicator history are missing: run tools/metrics.py collect <repo> --write or kb indicators collect --write first'
 ```
-<!-- strata-kit adapter | core_revision: ed83bdf3431c | locale: all | 2026-12-16 -->
+<!-- strata-kit adapter | core_revision: e2e576f34255 | locale: all | 2026-12-18 -->
 
 > Language: the session header names the locale (`locale xx`). When it is not `en`, read `i18n/<xx>.md` in this skill's folder and follow it in place of the body below — the same steps, translated.
 

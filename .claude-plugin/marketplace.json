@@ -1,6 +1,6 @@
 {
   "name": "strata-kit",
-  "description": "strata-kit — the Strata methodology kit for Claude Code (core ed83bdf3431c)",
+  "description": "strata-kit — the Strata methodology kit for Claude Code (core e2e576f34255)",
   "owner": {
     "name": "n0roo"
   },
@@ -8,12 +8,12 @@
     {
       "name": "strata-kit",
       "source": "./plugins/strata-kit",
-      "description": "Strata methodology kit: recommendation cards, profiles, skills, the guidance wizard and the knowledge-base engine (core ed83bdf3431c; en ko ja zh es fr)",
-      "version": "0.1.491"
+      "description": "Strata methodology kit: recommendation cards, profiles, skills, the guidance wizard and the knowledge-base engine (core e2e576f34255; en ko ja zh es fr)",
+      "version": "0.1.503"
     },
     {
       "name": "strata-workflows",
-      "version": "0.1.491",
+      "version": "0.1.503",
       "description": "Seven manual workflows for planning, specifications, decisions, review, verification, handoffs and retrospectives. No local engine required.",
       "source": "./plugins/strata-workflows"
     }

@@ -396,6 +396,9 @@ def cmd_add(args) -> None:
         lines.append(f"  topic: {_yaml_quote(args.topic)}\n")
         if args.summary:
             lines.append(f"  summary: {_yaml_quote(args.summary)}\n")
+        # 사람의 원래 말 (DEC-2026-12-16-06) — 결정이 그 말보다 좁거나 다르면 나란히 보이게
+        if args.asked and args.asked.strip():
+            lines.append(f"  asked: {_block(args.asked.strip(), '    ')}\n")
         lines.append(f"  decision: {_block(args.decision, '    ')}\n")
         lines.append(f"  reason: {_block(args.reason, '    ')}\n")
         # 회고 재료 (DEC-2026-10-30-03) — 검토한 대안과 진 이유, 참고한 개념·자료
@@ -632,6 +635,8 @@ def main() -> None:
                     help="검토한 대안과 진 이유, '대안: 이유' (반복)")
     sp.add_argument("--background", action="append", default=[],
                     help="참고한 개념·자료 (반복)")
+    sp.add_argument("--asked", default=None,
+                    help="사람이 처음 말한 목표 · 요청, 그 사람의 말 그대로 — 결정이 그보다 좁으면 반드시 (DEC-2026-12-16-06)")
     sp.add_argument("--date", default=None, help="기본: 오늘 (테스트용)")
     sp.set_defaults(func=cmd_add)
 

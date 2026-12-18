@@ -8,7 +8,7 @@ description: Use the moment an architecture decision is made or discovered: a la
 ```yaml
 skill:
   id: strata.decision
-  version: '0.1'
+  version: '0.2'
   owner: builder
   triggers:
   - an architecture decision is made in conversation
@@ -34,7 +34,7 @@ skill:
   failure_modes:
   - 'the decision is really a task-level implementation choice: do not record; say so'
 ```
-<!-- strata-kit adapter | core_revision: ed83bdf3431c | locale: all | 2026-12-16 -->
+<!-- strata-kit adapter | core_revision: e2e576f34255 | locale: all | 2026-12-18 -->
 
 > Language: the session header names the locale (`locale xx`). When it is not `en`, read `i18n/<xx>.md` in this skill's folder and follow it in place of the body below — the same steps, translated.
 
@@ -49,7 +49,7 @@ The moment a lasting choice is made or discovered. Not for local implementation 
 ## Process
 
 1. State the decision in one sentence, the reason, and the alternatives considered. Evidence: the text.
-2. Run the decision writer with topic, decision, reason, affects. Pass each alternative weighed as --alternative 'option: why it lost' and the concepts or sources consulted as --background, so a later retrospective can see what was not chosen (DEC-2026-10-30-03). Evidence: the DEC id and the regenerated index path.
+2. Run the decision writer with topic, decision, reason, affects. Pass each alternative weighed as --alternative 'option: why it lost' and the concepts or sources consulted as --background, so a later retrospective can see what was not chosen (DEC-2026-10-30-03). Evidence: the DEC id and the regenerated index path. When the decision is narrower than, or different from, what the person first asked, pass their own words as --asked so the record shows both side by side (DEC-2026-12-16-06).
 3. If an earlier record is replaced, run supersede; if withdrawn, run withdraw. Evidence: the CLI output.
 4. If the decision generalizes, draft a card candidate (claim, strength, evidence = this DEC) into the backlog. Evidence: the candidate path.
 5. Put the DEC id into the handoff's decisions_made.
@@ -67,6 +67,7 @@ The moment a lasting choice is made or discovered. Not for local implementation 
 - A decision stated in chat with no DEC id.
 - An index edited by hand.
 - A superseded rule still cited as current.
+- A decision that narrows what the person asked, with no --asked.
 
 ## Verification
 

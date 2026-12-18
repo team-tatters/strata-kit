@@ -59,6 +59,21 @@ class DecisionRetroMaterialTest(unittest.TestCase):
         self.assertIn("## Background\n\n- 자료 Y\n", text)
         self.assertLess(text.index("## Reason"), text.index("## Alternatives"))
 
+    def test_asked_keeps_the_persons_words(self):
+        """DEC-2026-12-16-06: the person's own words stay beside the decision, so a narrowed scope shows against them."""
+        r = _add(self.project, "--asked", "Quilt 가 설치된 데스크톱을 제어", "--alternative", "A: 진 이유")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        body = self.record()
+        self.assertEqual(body["asked"].strip(), "Quilt 가 설치된 데스크톱을 제어")
+        (f,) = (self.project / ".strata" / "decisions").glob("DEC-*.yaml")
+        text = gen_decision_notes.note_text(f, body, "demo")
+        self.assertIn("## Asked\n\nQuilt 가 설치된 데스크톱을 제어", text)
+        self.assertLess(text.index("## Asked"), text.index("## Decision"))
+
+    def test_without_asked_has_no_field(self):
+        self.assertEqual(_add(self.project).returncode, 0)
+        self.assertNotIn("asked", self.record())
+
 
 
 class WithdrawnSupersederTest(unittest.TestCase):

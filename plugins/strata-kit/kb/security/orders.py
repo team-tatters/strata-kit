@@ -80,8 +80,11 @@ def write_order(path: Path, doc: dict) -> Path:
     return f
 
 
-def host_of(target_ref: str) -> str:
+def host_of(target_ref: str, device: str | None = None) -> str:
+    """project/environment — and the device, for a target on a named device, so each device gets its own order."""
     parts = target_ref.split("/")
+    if device and len(parts) >= 4 and parts[2] == device:
+        return "/".join(parts[:3])
     return "/".join(parts[:2]) if len(parts) >= 2 else target_ref
 
 
@@ -93,12 +96,13 @@ def create_orders(vault: Path, day: date, store: Store, only_grade: str = "urgen
     existing = open_orders(vault)
     groups: dict[tuple[str, str], list[dict]] = {}
     for m in rows:
-        groups.setdefault((host_of(m["target_ref"]), m["vuln_id"]), []).append(m)
+        groups.setdefault((host_of(m["target_ref"], (m.get("detail") or {}).get("device")), m["vuln_id"]), []).append(m)
     made = []
     for (host, vid), grp in groups.items():
         rec = store.record(grp[0]["record_id"]) or {}
-        if (host, vid) in existing:
-            p = existing[(host, vid)]
+        # an order opened before devices were told apart is keyed by project/environment: it still covers the devices
+        p = existing.get((host, vid)) or (existing.get((host_of(host), vid)) if host.count("/") >= 2 else None)
+        if p is not None:
             doc = yaml.safe_load(p.read_text(encoding="utf-8"))
             doc["order"]["last_seen"] = d
             p.write_text(p.read_text(encoding="utf-8").split("\n", 1)[0] + "\n" + yaml.safe_dump(doc, allow_unicode=True, sort_keys=False, width=160), encoding="utf-8")

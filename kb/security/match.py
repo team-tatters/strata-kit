@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 from kb.security import inventory as inv
-from kb.security.collect import inventory_items
+from kb.security.collect import device_of, host_ref, inventory_items, legacy_ref
 from kb.security.store import Store, store_path
 from kb.security.versions import dotted_cmp, in_range
 
@@ -56,7 +56,15 @@ def range_text_holds(version: str, text: str) -> bool | None:
 def _m(day: str, item: dict, rec: dict, how: str, in_r, **detail) -> dict:
     vid = rec.get("vuln_id") or rec["id"]
     return {"id": f"{day}:{item['target_ref']}|{vid}", "day": day, "target_ref": item["target_ref"], "record_id": rec["id"], "vuln_id": vid,
-            "matched_by": how, "version_in_range": in_r, "detail": {"target_version": item.get("version"), "kind": item.get("kind"), **detail, **_depth_of(item)}}
+            "matched_by": how, "version_in_range": in_r, "detail": {"target_version": item.get("version"), "kind": item.get("kind"), **detail, **_depth_of(item),
+                                                                    **_device_of(item)}}
+
+
+def _device_of(item: dict) -> dict:
+    """The device the target runs on, when its inventory names one — so the note gives each device its own line and an
+    order is made per device. Left out for items without a device, whose match records stay as they were."""
+    d = device_of(item)
+    return {"device": d} if d else {}
 
 
 def _depth_of(item: dict) -> dict:
@@ -93,14 +101,14 @@ def match_items(items: list[dict], records: list[dict], manual_links: dict[str, 
     kernels = {}
     for it in items:
         if it.get("kind") == "os" and it.get("kernel"):
-            kernels["/".join(it["target_ref"].split("/")[:2])] = str(it["kernel"])
+            kernels[host_ref(it)] = str(it["kernel"])
     out, blind = [], []
     for it in items:
         ident = str(it.get("identifier") or "none")
-        host = "/".join(it["target_ref"].split("/")[:2])
+        host = host_ref(it)
         kv = KERNEL_PKG.search(str(it.get("name", "")))
         not_running = bool(kv) and kernels.get(host) is not None and kv.group(1) not in kernels[host]
-        link = manual_links.get(it["target_ref"])
+        link = manual_links.get(it["target_ref"]) or manual_links.get(legacy_ref(it["target_ref"], device_of(it)) or "")   # a link written before devices covers them all
         matched_any = False
         if ident.startswith("pkg:deb/"):
             name = purl_base(ident).rsplit("/", 1)[-1]
@@ -152,7 +160,7 @@ def match_items(items: list[dict], records: list[dict], manual_links: dict[str, 
         # rollup: 이 항목은 같은 대상의 묶음 줄(예: rpm 패키지 전체) 한 줄로 드러난다 — 항목마다 줄을 내지 않는다(오더 2026.11.10-02)
         if not has_eye and it.get("source") != "internal-build" and not it.get("rollup"):
             blind.append({"target_ref": it["target_ref"], "kind": it.get("kind"), "version": it.get("version"),
-                          "reason": it.get("blind_reason") or "식별자도 수동 연결도 없음"})
+                          "reason": it.get("blind_reason") or "식별자도 수동 연결도 없음", **_device_of(it)})
     # 같은 id(날짜:대상|취약점)는 하나만 남는다. 권고 하나에 영향 구간이 여럿이거나(예: 10.0.0~15.5.24 와 16.0.0~16.3.3)
     # 같은 대상의 버전이 둘이면 결과가 여럿 생기는데, 나중 것이 앞의 것을 덮어쓰면 범위 안이 범위 밖으로 바뀐다(2026-11-04 next 누락).
     # 가장 위험한 결과를 남긴다: 범위 안 > 모름 > 범위 밖.
@@ -191,7 +199,8 @@ def run(vault: Path, day: date, store: Store | None = None, since_days: int = 1)
     res = match_items(items, records, links, day.isoformat(), since)
     for m in res["matches"]:
         if m["version_in_range"] is not False:
-            m["first_seen"] = store.touch_first_seen(m["target_ref"], m["vuln_id"], day.isoformat())
+            m["first_seen"] = store.touch_first_seen(m["target_ref"], m["vuln_id"], day.isoformat(),
+                                                     legacy_ref(m["target_ref"], (m.get("detail") or {}).get("device")))
     store.replace_matches(day.isoformat(), res["matches"])
     res["day"] = day.isoformat()
     res["counts"] = {"items": len(items), "candidates": sum(1 for m in res["matches"] if m["version_in_range"] is not False),

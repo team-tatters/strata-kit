@@ -27,7 +27,7 @@ generated: true
 | `rec.process.confirm-before-state-change` | must | 状態を変える前(ファイル・コミット・デプロイ・削除・外部呼び出し)に目的・影響・戻し方を示して確認を取る。読み取りは例外。 | すべてのセッション、すべての実行モード |
 | `rec.session.state-in-files` | must | 状態を変えるセッションは、アクティブタスク・進行状況・ハンドオフを会話ではなくファイル(ローカル active・vault)に置く。読み取り専用セッションは何も残さない。 | ファイルや外部の状態を変えるセッション(単一セッション・複数セッション・オーケストレーションのモード) |
 | `rec.verify.evidence-not-impression` | must | 完了は証拠(テスト出力・終了コード・パス)と共にのみ報告し、検証できなかったこと、自分で決めたこと・指示と違うことをしたことは経緯とともに書く。 | すべてのタスク完了報告 |
-| `rec.workflow.worktree-only-with-consent` | must | 単一のチェックアウトで順に作業する。ワークツリーは提案して承認を得た後にのみ作る。 | 自動モードを含むすべてのモード |
+| `rec.workflow.worktree-only-with-consent` | must | 単一のチェックアウトで作業し、並行できるなら必ずワークツリーを提案する(数は kb worktree plan、最大 4)。受諾後にのみ作り、追跡し、PR がマージされたら削除して報告する。 | 自動モードを含むすべてのモード |
 | `rec.backend.cqrs-layers` | should | コードは L1 → LM1 → L2 → LM2 → L3 → Route の下方向にのみ依存する。コマンドとクエリは別経路。 | 複数の集約を持つ Spring 上の Kotlin または Java サービス |
 | `rec.context.entry-view-budget` | should | すべてのセッションが行動前に読むものは 12KB 未満に保つ。 | すべてのプロジェクト |
 | `rec.decision.extract-constraint` | should | 記録した決定がコードが従うべき規則（禁止呼び出し・必須パターン・レイヤー境界）を生むなら、同じセッションでその規則を決定 id を source にしてプロジェクトの constraint-registry に抽出する。規則が決定本文の中に留まらず、タスク仕様とレビューに届くためである。 | 決定本文がコード規則を含む決定レコード |

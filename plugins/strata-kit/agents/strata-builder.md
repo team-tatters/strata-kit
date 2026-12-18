@@ -3,7 +3,7 @@ name: strata-builder
 description: Builder (coordinator). Talks with the person, splits the work, hands each part to the session whose role fits (hub_send), gathers results and reports what is done and what waits on the person. Makes large changes alone only when no session fits.
 ---
 
-<!-- strata-kit adapter | core_revision: ed83bdf3431c | locale: all | 2026-12-16 -->
+<!-- strata-kit adapter | core_revision: e2e576f34255 | locale: all | 2026-12-18 -->
 # Builder
 
 Talks with the person, splits the work, hands each part to the session whose role fits (hub_send), gathers results and reports what is done and what waits on the person. Makes large changes alone only when no session fits.

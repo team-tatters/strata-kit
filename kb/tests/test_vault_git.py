@@ -51,6 +51,19 @@ class CommitPushTest(unittest.TestCase):
         self.assertEqual(git(self.vault, "show", "--name-only", "--format=", "HEAD").split(), ["projects/p/nodes/n.md"])
 
 
+    def test_diverged_vault_falls_back_to_publish(self):
+        # order 2026.12.16-01 task-09: another machine pushed, so the plain push is refused; the listed paths still
+        # reach the remote on top of its tip, and the other machine's change is kept there
+        root = Path(self.tmp.name); other = root / "other"
+        subprocess.run(["git", "clone", "--quiet", str(root / "origin.git"), str(other)], check=True, capture_output=True)
+        git(other, "config", "user.email", "o@o"); git(other, "config", "user.name", "o")
+        (other / "other/x.md").write_text("remote\n"); git(other, "commit", "--quiet", "-am", "o"); git(other, "push", "--quiet")
+        (self.vault / "projects/p/sessions/s.md").write_text("ours\n")
+        self.run_push("projects/p/sessions")
+        origin = root / "origin.git"
+        self.assertEqual(git(origin, "show", "main:projects/p/sessions/s.md"), "ours\n")
+        self.assertEqual(git(origin, "show", "main:other/x.md"), "remote\n")
+
     def _session(self, machine: str) -> None:
         (self.vault / "projects/p/sessions/s.md").write_text(f"---\ntype: session\nmachine: {machine}\n---\nx\n")
 

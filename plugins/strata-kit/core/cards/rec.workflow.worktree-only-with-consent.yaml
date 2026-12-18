@@ -9,19 +9,19 @@ card:
     es: Worktrees solo con el consentimiento del usuario
     fr: Worktrees uniquement avec le consentement de l'utilisateur
   claim:
-    en: Work happens on the single branch the user is looking at. A git worktree (including harness isolation features) is created only after the agent proposes it with the need, branch name and cleanup plan, and the user accepts that proposal. One acceptance covers one proposal.
-    ko: 작업은 사용자가 보는 단일 체크아웃·단일 브랜치에서 순차로 한다. 작업 트리(하네스의 격리 기능 포함)는 필요성·브랜치 이름·정리 계획을 한 항목으로 제안하고 사용자가 수락한 뒤에만 만든다. 한 번의 수락은 그 제안에만 유효하다.
-    ja: 作業はユーザーが見ている単一ブランチで行う。ワークツリーは必要性・ブランチ名・後始末計画を提案し、ユーザーが受け入れた後にのみ作成する。
-    zh: 工作在用户所见的单一分支上进行。只有在代理提出必要性、分支名和清理计划并获用户接受后才创建工作树。
-    es: El trabajo se hace en la única rama que el usuario ve. Un worktree se crea solo tras proponer la necesidad, el nombre de rama y el plan de limpieza, y que el usuario lo acepte.
-    fr: Le travail se fait sur l'unique branche que l'utilisateur regarde. Un worktree n'est créé qu'après une proposition (besoin, nom de branche, plan de nettoyage) acceptée par l'utilisateur.
+    en: Work happens on the single branch the user is looking at, and a git worktree (including harness isolation features) is created only after the agent proposes it with the need, branch names and cleanup plan and the user accepts that proposal; one acceptance covers one proposal. When work can run in parallel — two or more tasks that do not depend on each other, each with a complete specification and a verification command, and no file they would change together unless the order states shared_files and the merge order — the agent always proposes worktrees, when it splits the order and when it starts the tasks, or says in one line why not. The number proposed is the smallest of the independent tasks, half the free disk over one worktree's size, free memory over one worker's memory, and 4, measured by kb worktree plan. Every worktree is tracked (kb worktree track) and, once its pull request is merged and it holds no uncommitted change, removed with its local branch and reported (kb worktree cleanup).
+    ko: 작업은 사용자가 보는 단일 체크아웃·단일 브랜치에서 하고, 작업 트리(하네스의 격리 기능 포함)는 필요성·브랜치 이름·정리 계획을 한 항목으로 제안해 사용자가 수락한 뒤에만 만든다. 한 번의 수락은 그 제안에만 유효하다. 병렬이 가능하면 — 서로 의존하지 않는 태스크가 둘 이상이고, 태스크마다 명세가 완결되고 확인 명령이 있으며, 함께 고칠 파일이 없거나 오더에 shared_files 와 머지 차례가 있으면 — 오더를 나눌 때와 태스크를 시작할 때 늘 작업 트리를 제안하고, 못 하면 그 까닭을 한 줄로 말한다. 제안하는 수는 독립 태스크 수, 남은 디스크의 절반 ÷ 작업 트리 하나의 크기, 남은 메모리 ÷ 작업자 하나의 메모리, 4 가운데 가장 작은 값이고 kb worktree plan 이 잰다. 작업 트리는 모두 추적하고(kb worktree track), 풀 리퀘스트가 머지되고 커밋 안 된 변경이 없으면 로컬 브랜치와 함께 지운 뒤 보고한다(kb worktree cleanup).
+    ja: 作業はユーザーが見ている単一ブランチで行い、ワークツリー(ハーネスの隔離機能を含む)は必要性・ブランチ名・後始末計画を一項目として提案し、ユーザーが受け入れた後にのみ作る。一度の受諾はその提案だけに有効。並行できるとき — 互いに依存しないタスクが二つ以上あり、各タスクの仕様が完結し確認コマンドがあり、一緒に変えるファイルがないか、オーダーに shared_files とマージの順がある — は、オーダーを分けるときとタスクを始めるときに必ずワークツリーを提案し、できなければ理由を一行で言う。提案する数は、独立したタスクの数、空きディスクの半分 ÷ ワークツリー一つの大きさ、空きメモリー ÷ ワーカー一つのメモリー、4 のうち最小で、kb worktree plan が測る。ワークツリーはすべて追跡し(kb worktree track)、プルリクエストがマージされ未コミットの変更がなければローカルブランチとともに削除して報告する(kb worktree cleanup)。
+    zh: 工作在用户所见的单一分支上进行；只有在代理把必要性、分支名和清理计划作为一项提出并获用户接受后，才创建工作树（包括工具的隔离功能）；一次接受只对那一项提议有效。可以并行时——有两个以上互不依赖的任务，每个任务规格完整且有验证命令，且没有要一起改的文件，或工单写明了 shared_files 和合并顺序——代理在拆分工单和开始任务时总是提议工作树，做不到就用一句话说明原因。提议的数量取独立任务数、剩余磁盘的一半 ÷ 单个工作树大小、剩余内存 ÷ 单个执行者内存、4 中的最小值，由 kb worktree plan 测得。每个工作树都要跟踪（kb worktree track），其拉取请求合并且没有未提交改动后，连同本地分支一起删除并报告（kb worktree cleanup）。
+    es: El trabajo se hace en la única rama que el usuario ve, y un worktree (incluidas las funciones de aislamiento del harness) se crea solo después de que el agente lo proponga con la necesidad, los nombres de rama y el plan de limpieza, y el usuario acepte esa propuesta; una aceptación cubre una propuesta. Cuando el trabajo puede ir en paralelo — dos o más tareas que no dependen entre sí, cada una con especificación completa y comando de verificación, y ningún archivo que cambien juntas salvo que la orden indique shared_files y el orden de merge — el agente siempre propone worktrees, al dividir la orden y al empezar las tareas, o dice en una línea por qué no. El número propuesto es el menor entre las tareas independientes, la mitad del disco libre sobre el tamaño de un worktree, la memoria libre sobre la de un worker, y 4, medido por kb worktree plan. Cada worktree se registra (kb worktree track) y, cuando su pull request está fusionada y no tiene cambios sin commit, se elimina con su rama local y se informa (kb worktree cleanup).
+    fr: Le travail se fait sur l'unique branche que l'utilisateur regarde, et un worktree (y compris les fonctions d'isolation du harnais) n'est créé qu'après que l'agent l'a proposé avec le besoin, les noms de branche et le plan de nettoyage, et que l'utilisateur a accepté cette proposition ; une acceptation couvre une proposition. Quand le travail peut se faire en parallèle — au moins deux tâches indépendantes, chacune avec une spécification complète et une commande de vérification, et aucun fichier qu'elles modifieraient ensemble sauf si l'ordre indique shared_files et l'ordre de fusion — l'agent propose toujours des worktrees, en découpant l'ordre et en démarrant les tâches, ou dit en une ligne pourquoi non. Le nombre proposé est le plus petit entre les tâches indépendantes, la moitié du disque libre sur la taille d'un worktree, la mémoire libre sur celle d'un worker, et 4, mesuré par kb worktree plan. Chaque worktree est suivi (kb worktree track) et, une fois sa pull request fusionnée et sans changement non commité, supprimé avec sa branche locale puis signalé (kb worktree cleanup).
   short_claim:   # 진입 뷰(생성본 Must 절)에 싣는 한 줄 요약 — MB-strata-kit-2026-016
-    en: Work sequentially in one checkout; create a worktree only after the person accepts a proposal.
-    ko: 단일 체크아웃에서 순차로 일한다. 작업 트리는 제안해 수락받은 뒤에만 만든다.
-    ja: 単一のチェックアウトで順に作業する。ワークツリーは提案して承認を得た後にのみ作る。
-    zh: 在单个检出中顺序工作；只有在对方接受提议后才创建工作树。
-    es: Trabaja de forma secuencial en un solo checkout; crea un worktree solo después de que la persona acepte una propuesta.
-    fr: Travailler séquentiellement dans un seul checkout ; ne créer un worktree qu'après acceptation d'une proposition.
+    en: Work in one checkout; when tasks can run in parallel, always propose worktrees (count from kb worktree plan, at most 4), create them only after acceptance, track them, and remove them once their pull request is merged.
+    ko: 단일 체크아웃에서 일하되, 병렬이 가능하면 늘 작업 트리를 제안한다(수는 kb worktree plan, 최대 4). 수락 뒤에만 만들고, 추적하고, PR 이 머지되면 지운 뒤 보고한다.
+    ja: 単一のチェックアウトで作業し、並行できるなら必ずワークツリーを提案する(数は kb worktree plan、最大 4)。受諾後にのみ作り、追跡し、PR がマージされたら削除して報告する。
+    zh: 在单个检出中工作；能并行时总是提议工作树（数量取自 kb worktree plan，最多 4 个），接受后才创建，跟踪它们，拉取请求合并后删除并报告。
+    es: Trabaja en un solo checkout; si las tareas pueden ir en paralelo, propón siempre worktrees (número de kb worktree plan, como máximo 4), créalos solo tras la aceptación, regístralos y elimínalos cuando su pull request se fusione.
+    fr: Travailler dans un seul checkout ; si des tâches peuvent tourner en parallèle, toujours proposer des worktrees (nombre donné par kb worktree plan, au plus 4), ne les créer qu'après acceptation, les suivre et les supprimer une fois leur pull request fusionnée.
   applies_when:
   - en: Every mode, including automatic mode
     ko: 자동 모드를 포함한 모든 모드
@@ -40,6 +40,15 @@ card:
       zh: 工作树破坏了用户的评审与变更跟踪
       es: Los worktrees rompieron la revisión y el seguimiento de cambios para el usuario
       fr: Les worktrees ont cassé la revue et le suivi des changements pour l'utilisateur
+  - kind: decision
+    ref: DEC-2026-12-17-01
+    note:
+      en: With no rule on when to propose, agents avoided worktrees and parallel work was very slow; proposing became a duty when the work can run in parallel
+      ko: 언제 제안할지 정해 두지 않아 에이전트가 작업 트리를 피했고 병렬 작업이 매우 느렸다. 병렬이 가능하면 제안이 의무가 됐다
+      ja: いつ提案するかの決まりがなく、エージェントがワークツリーを避け、並行作業がとても遅かった。並行できるときの提案を義務にした
+      zh: 没有规定何时提议，代理回避工作树，并行工作非常缓慢；可以并行时提议成为义务
+      es: Sin regla sobre cuándo proponer, los agentes evitaban los worktrees y el trabajo paralelo era muy lento; proponer pasó a ser obligatorio cuando el trabajo puede ir en paralelo
+      fr: Faute de règle sur le moment de proposer, les agents évitaient les worktrees et le travail parallèle était très lent ; proposer est devenu une obligation quand le travail peut se faire en parallèle
   counter_examples:
   - en: superpowers uses worktrees by default for isolation; here the user's visibility outranks isolation
     ko: superpowers 는 격리를 위해 기본으로 작업 트리를 쓴다. 여기서는 사용자의 가시성이 격리보다 우선한다
@@ -48,12 +57,12 @@ card:
     es: superpowers usa worktrees por defecto para aislar; aquí la visibilidad del usuario prevalece sobre el aislamiento
     fr: superpowers utilise les worktrees par défaut pour l'isolation ; ici la visibilité de l'utilisateur prime sur l'isolation
   verification:
-    en: git worktree list shows one entry unless a recorded acceptance exists
-    ko: 기록된 수락이 없으면 git worktree list 에 항목이 하나뿐이다
-    ja: 記録された受諾がなければ git worktree list の項目は1つ
-    zh: 无记录的接受时 git worktree list 只有一项
-    es: git worktree list muestra una sola entrada salvo que exista una aceptación registrada
-    fr: git worktree list n'affiche qu'une entrée sauf acceptation enregistrée
+    en: git worktree list shows one entry unless a recorded acceptance exists; kb worktree list names every other entry with its order, task and pull request; a split order with parallel tasks carries a worktree proposal or a one-line reason
+    ko: 기록된 수락이 없으면 git worktree list 에 항목이 하나뿐이다. 다른 항목은 모두 kb worktree list 가 오더 · 태스크 · 풀 리퀘스트와 함께 보인다. 병렬 태스크가 있는 오더에는 작업 트리 제안이나 한 줄 까닭이 있다
+    ja: 記録された受諾がなければ git worktree list の項目は1つ。他の項目はすべて kb worktree list がオーダー・タスク・プルリクエストとともに示す。並行タスクのあるオーダーにはワークツリーの提案か一行の理由がある
+    zh: 无记录的接受时 git worktree list 只有一项；其余每一项都由 kb worktree list 连同工单、任务和拉取请求列出；有并行任务的工单带有工作树提议或一句原因
+    es: git worktree list muestra una sola entrada salvo que exista una aceptación registrada; kb worktree list nombra cada otra entrada con su orden, tarea y pull request; una orden con tareas paralelas lleva una propuesta de worktrees o una razón de una línea
+    fr: git worktree list n'affiche qu'une entrée sauf acceptation enregistrée ; kb worktree list nomme chaque autre entrée avec son ordre, sa tâche et sa pull request ; un ordre aux tâches parallèles porte une proposition de worktrees ou une raison d'une ligne
   source: core/docs/ko/methodology/execution-modes.md 절대 규칙 7
   strength: must
   adoption: opt_in   # 헌법 1.2.0 에서 조항 → 채택형 (DEC-2026-10-29-14)

@@ -27,7 +27,7 @@ generated: true
 | `rec.process.confirm-before-state-change` | must | 任何状态变更（文件、提交、部署、删除、外部调用）之前，先说明目的、影响和回滚方式并取得确认；读取除外。 | 每个会话、每种执行模式 |
 | `rec.session.state-in-files` | must | 改变状态的会话把活动任务、进度和交接放在文件中（本地 active、vault），而非对话里；只读会话不留文件。 | 改变文件或外部状态的会话（单会话、多会话或编排模式） |
 | `rec.verify.evidence-not-impression` | must | 只有附上证据（测试输出、退出码、路径）才报告完成；写明未能验证的内容，以及自行决定或与指示不同的做法及其经过。 | 每份任务完成报告 |
-| `rec.workflow.worktree-only-with-consent` | must | 在单个检出中顺序工作；只有在对方接受提议后才创建工作树。 | 包括自动模式在内的所有模式 |
+| `rec.workflow.worktree-only-with-consent` | must | 在单个检出中工作；能并行时总是提议工作树（数量取自 kb worktree plan，最多 4 个），接受后才创建，跟踪它们，拉取请求合并后删除并报告。 | 包括自动模式在内的所有模式 |
 | `rec.backend.cqrs-layers` | should | 代码只沿 L1 → LM1 → L2 → LM2 → L3 → Route 向下依赖；命令和查询是独立路径。 | 在 Spring 上具有多个聚合的 Kotlin 或 Java 服务 |
 | `rec.context.entry-view-budget` | should | 每个会话行动前读取的内容保持在 12KB 以下。 | 每个项目 |
 | `rec.decision.extract-constraint` | should | 当记录的决策产生代码必须遵守的规则（禁止调用、必需模式、层边界）时，同一会话将其提取到项目的 constraint-registry，并以决策 id 作为 source，使规则到达任务规格和评审，而不是留在决策正文里。 | 决策正文包含代码规则的决策记录 |

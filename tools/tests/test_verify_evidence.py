@@ -37,6 +37,26 @@ class VerifyEvidenceTest(unittest.TestCase):
         self.assertFalse(rows[0]["fresh"])
         self.assertEqual(rows[0]["unstable"], ["src"])
 
+    def test_hook_entries_are_not_counted(self):
+        """The records hook writes into the same file with source: hook and no fingerprint (kb/records.py); check
+        reads only the recorder's entries instead of failing on them (2026-12-16, KeyError 'exit_code')."""
+        self.assertEqual(self._record(PASS), 0)
+        path = ve.evidence_path(self.p, "s1")
+        data = ve._load(path)
+        data["entries"] += [{"at": "t", "command": "ls", "kind": "check", "outcome": "unknown", "source": "hook"},
+                            {"at": "t", "command": "make", "kind": "build", "outcome": "failed", "exit_code": 2,
+                             "source": "hook"}]
+        import yaml
+        path.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        rc, rows = self._check()
+        self.assertEqual(rc, 0)
+        self.assertEqual([r["command"] for r in rows], [" ".join(PASS)])
+
+    def test_only_hook_entries_is_no_evidence(self):
+        path = ve.evidence_path(self.p, "s1"); path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("entries:\n- {at: t, command: ls, outcome: passed, exit_code: 0, source: hook}\n", encoding="utf-8")
+        self.assertEqual(self._check(), (2, []))
+
     def test_no_evidence_is_not_verified(self):
         rc, rows = self._check()
         self.assertEqual((rc, rows), (2, []))

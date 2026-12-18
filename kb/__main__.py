@@ -32,8 +32,9 @@
   ledger             shared session ledger: append · read · close · validate
   carryover          the carry-over summary the next session reads: path · template · check
   handoff            session handoff skeleton in the vault + gates + vault sync   (handoff <slug> [topic])
-  vault-git          vault sync channel: pull · commit-push MSG [PATH...] (listed paths only)
+  vault-git          vault sync channel: pull · commit-push MSG [PATH...] (listed paths only) · publish MSG PATH... (diverged vault: listed paths on the remote tip)
   records            what the hooks leave: delivered · tool-hook · summary · check-handoff <file> (DEC-2026-12-12-02)
+  worktree           worktrees for parallel work: plan (how many, from tasks · disk · memory · cap 4) · track · list · cleanup (merged PR → removed)  (DEC-2026-12-17-01)
   order              order claim before work starts: claim · release · show <order-id>  (MB-strata-kit-2026-009)
   machine            this machine's alias and fingerprint against env-config.yaml: show · register · check-session <file>  (MB-strata-kit-2026-049)
   views-publish      librarian, once a day: build-index, then commit-push only node pages and _index/review-needed.md (DEC-2026-10-29-04)
@@ -82,6 +83,12 @@ def main(argv: list[str] | None = None) -> int:
               "validate-naming": "validate_naming", "check-layer": "check_layer_violation", "atom-notify": "atom_notify"}
     if cmd in legacy:
         return _run_legacy(legacy[cmd], rest)
+    if cmd == "worktree":   # DEC-2026-12-17-01: propose, track and clean up worktrees for parallel work
+        from kb.worktrees import main as worktree_main
+        return worktree_main(rest)
+    if cmd == "vault-git" and rest[:1] == ["publish"]:   # order 2026.12.16-01 task-09: a diverged vault
+        from kb.vault_publish import main as publish_main
+        return publish_main(rest[1:])
     if cmd in ("handoff", "vault-git"):
         import subprocess
         script = Path(__file__).resolve().parent / "legacy" / ("session_handoff.sh" if cmd == "handoff" else "vault_git.sh")

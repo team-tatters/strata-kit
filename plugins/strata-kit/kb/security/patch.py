@@ -24,7 +24,9 @@ LOCKFILES = ("uv.lock", "pnpm-lock.yaml", "package-lock.json", "go.sum")
 
 
 def _item(items: list[dict], target_ref: str) -> dict | None:
-    return next((i for i in items if i["target_ref"] == target_ref), None)
+    """The item an order's target names; an order written before devices were told apart names it without the device
+    and gets the first device's item."""
+    return next((i for i in items if i["target_ref"] == target_ref), None) or next((i for i in items if i.get("legacy_target_ref") == target_ref), None)
 
 
 def _repo_lockfile(vault: Path, project: str, environment: str) -> Path | None:
@@ -57,7 +59,8 @@ def make_plan(vault: Path, order: dict, store: Store, items: list[dict] | None =
             return {"executor": "none", "condition": "none", "reason": "잠금 파일 또는 고친 버전을 알 수 없음", "downtime_expected": "unknown"}
         return lockfile_bump.plan(lock, it["name"], str(it.get("version")), str(fixed), order["vuln_id"])
     if kind == "image":
-        link = I.manual_links(vault).get(t0.get("target_ref", ""))
+        links = I.manual_links(vault)
+        link = links.get(t0.get("target_ref", "")) or links.get(it.get("legacy_target_ref") or "")
         repo = link.split(":", 1)[1] if link and ":" in link else None
         to = t0.get("fixed") or (_latest_release(store, repo) if repo else None)
         if not to:

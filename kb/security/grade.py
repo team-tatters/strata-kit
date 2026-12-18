@@ -27,6 +27,7 @@ from pathlib import Path
 import yaml
 
 from kb.security import match as M
+from kb.security.collect import legacy_ref
 from kb.security.store import Store, now_iso, store_path
 
 DEFAULT = {"epss_threshold": 0.1, "severity_high": 9.0, "severity_order": ["cvss_v4", "cvss_v3", "cna", "vendor"],
@@ -125,16 +126,24 @@ def load_accepted(vault: Path, project: str) -> list[dict]:
     return list((yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("accepted") or [])
 
 
-def accepted_until(accepted: list[dict], target_ref: str, vuln_id: str, day: str) -> str | None:
+def _refs(target_ref: str, device: str | None) -> set[str]:
+    """The references an accepted risk may name for this target: its own, and for a target on a device the reference
+    without the device — a risk accepted before devices were told apart covers every device of the environment."""
+    return {target_ref} | ({legacy_ref(target_ref, device)} - {None})
+
+
+def accepted_until(accepted: list[dict], target_ref: str, vuln_id: str, day: str, device: str | None = None) -> str | None:
+    refs = _refs(target_ref, device)
     for a in accepted:
-        if a.get("target_ref") == target_ref and a.get("vuln_id") == vuln_id and a.get("status", "active") == "active" and str(a.get("until", "")) >= day:
+        if a.get("target_ref") in refs and a.get("vuln_id") == vuln_id and a.get("status", "active") == "active" and str(a.get("until", "")) >= day:
             return str(a["until"])
     return None
 
 
-def accepted_expired(accepted: list[dict], target_ref: str, vuln_id: str, day: str) -> str | None:
+def accepted_expired(accepted: list[dict], target_ref: str, vuln_id: str, day: str, device: str | None = None) -> str | None:
     """The most recent accepted term that has run out — the pair shows again, marked (AC11)."""
-    ends = [str(a["until"]) for a in accepted if a.get("target_ref") == target_ref and a.get("vuln_id") == vuln_id and a.get("status", "active") == "active" and str(a.get("until", "")) < day]
+    refs = _refs(target_ref, device)
+    ends = [str(a["until"]) for a in accepted if a.get("target_ref") in refs and a.get("vuln_id") == vuln_id and a.get("status", "active") == "active" and str(a.get("until", "")) < day]
     return max(ends) if ends else None
 
 
@@ -152,7 +161,8 @@ def grade_match(m: dict, record: dict, gdoc: dict, accepted: list[dict], day: st
     shown = (f" · {sev_from} {sev}" if sev is not None else (f" · label {label}" if label else ""))   # severity is shown beside the reason
     out.update({"severity": sev, "severity_from": sev_from, "threshold": thr, "threshold_from": thr_from,
                 "sort_key": [1 if kev else 0, float(epss or 0.0), sev or 0.0, 0.0]})
-    until = accepted_until(accepted, m["target_ref"], m["vuln_id"], day)
+    device = (m.get("detail") or {}).get("device")
+    until = accepted_until(accepted, m["target_ref"], m["vuln_id"], day, device)
     if m.get("version_in_range") is False:
         out.update(grade="filtered", reason="out-of-range")
     elif until:
@@ -176,7 +186,7 @@ def grade_match(m: dict, record: dict, gdoc: dict, accepted: list[dict], day: st
         out.update(grade="advisory", priority_level="P3" if critical else "P4", reason=f"epss {epss} < {thr} ({thr_from}){shown}")
     if m.get("version_in_range") is None and out["grade"] != "filtered":
         out["reason"] += " · version-unknown"
-    exp = accepted_expired(accepted, m["target_ref"], m["vuln_id"], day)
+    exp = accepted_expired(accepted, m["target_ref"], m["vuln_id"], day, device)
     if exp and out["grade"] != "filtered":
         out["reason"] += f" · 수용 기한 만료 {exp}"
     return out

@@ -47,8 +47,9 @@ python3 -m kb <command> [args…]
   ledger             shared session ledger: append · read · close · validate
   carryover          the carry-over summary the next session reads: path · template · check
   handoff            session handoff skeleton in the vault + gates + vault sync   (handoff <slug> [topic])
-  vault-git          vault sync channel: pull · commit-push MSG [PATH...] (listed paths only)
+  vault-git          vault sync channel: pull · commit-push MSG [PATH...] (listed paths only) · publish MSG PATH... (diverged vault: listed paths on the remote tip)
   records            what the hooks leave: delivered · tool-hook · summary · check-handoff <file>
+  worktree           worktrees for parallel work: plan (how many, from tasks · disk · memory · cap 4) · track · list · cleanup (merged PR → removed)
   order              order claim before work starts: claim · release · show <order-id>
   machine            this machine's alias and fingerprint against env-config.yaml: show · register · check-session <file>
   views-publish      librarian, once a day: build-index, then commit-push only node pages and _index/review-needed.md

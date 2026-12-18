@@ -2,7 +2,8 @@
 who, when and why and closes the (target, vulnerability) pairs it covered, so the next note shows them once under closed
 items and never again; nothing is deleted. An accepted risk is a row in projects/<p>/security/accepted-risks.yaml with a
 reason, a term and the person — without a term it is refused; inside the term the pair is filtered, after it the pair
-shows again as expired.
+shows again as expired. A target on a named device is project/environment/device/name and the risk covers that device;
+a risk named project/environment/name (the shape before devices were told apart) covers every device of the environment.
 
   python3 -m kb security close <order-ref> --by NAME [--reason patched|not-affected|duplicate|superseded|accepted]
   python3 -m kb security accept --project P --target <target_ref> --vuln <id> --reason "..." --until YYYY-MM-DD --by NAME

@@ -1,0 +1,38 @@
+# 손 목록 — 같은 환경의 맥 아홉 대, OS 는 모두 macOS 이고 판은 기기마다 다르다(두 대는 같은 판). Tailscale 은 세 대에.
+version: "0.1"
+origin: manual
+updated: 2026-12-18
+owner: tester
+project: infra
+environment: desktop
+devices:
+  - device: mac-a
+    os: {name: macOS, version: "26.5", build: "25F71", source: apple-security-releases, identifier: none}
+    software:
+      - {name: Tailscale, version: "1.88.1", kind: app, source: "github-releases:tailscale/tailscale", identifier: none}
+  - device: mac-b
+    os: {name: macOS, version: "26.5.1", build: "25F80", source: apple-security-releases, identifier: none}
+    software:
+      - {name: Tailscale, version: "1.92.0", kind: app, source: "github-releases:tailscale/tailscale", identifier: none}
+  - device: mac-c
+    os: {name: macOS, version: "26.5.2", build: "25F84", source: apple-security-releases, identifier: none}
+    software:
+      - {name: Tailscale, version: "1.86.0", kind: app, source: "github-releases:tailscale/tailscale", identifier: none}
+  - device: mac-d
+    os: {name: macOS, version: "26.6.2", build: "25G83", source: apple-security-releases, identifier: none}
+    software: []
+  - device: mac-e
+    os: {name: macOS, version: "26.6.2", build: "25G83", source: apple-security-releases, identifier: none}
+    software: []
+  - device: mac-f
+    os: {name: macOS, version: "15.8.2", build: "24H232", source: apple-security-releases, identifier: none}
+    software: []
+  - device: mac-g
+    os: {name: macOS, version: "15.6.1", build: "24G90", source: apple-security-releases, identifier: none}
+    software: []
+  - device: mac-h
+    os: {name: macOS, version: "27.0.1", build: "26A434", source: apple-security-releases, identifier: none}
+    software: []
+  - device: mac-i
+    os: {name: macOS, version: "27.2", build: "26B123", source: apple-security-releases, identifier: none}
+    software: []

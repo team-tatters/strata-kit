@@ -35,7 +35,7 @@ skill:
   failure_modes:
   - 'no owning document exists for a changed contract: create a shape document or extend covers; do not leave it unowned'
 ```
-<!-- strata-kit adapter | core_revision: ed83bdf3431c | locale: all | 2026-12-16 -->
+<!-- strata-kit adapter | core_revision: e2e576f34255 | locale: all | 2026-12-18 -->
 
 > Language: the session header names the locale (`locale xx`). When it is not `en`, read `i18n/<xx>.md` in this skill's folder and follow it in place of the body below — the same steps, translated.
 

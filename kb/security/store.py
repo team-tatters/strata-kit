@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS matches (
 CREATE INDEX IF NOT EXISTS matches_day ON matches(day);
 CREATE TABLE IF NOT EXISTS first_seen (
   pair TEXT PRIMARY KEY, target_ref TEXT NOT NULL, vuln_id TEXT NOT NULL, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL,
-  closed TEXT, order_ref TEXT, closed_noted TEXT);
+  closed TEXT, order_ref TEXT, closed_noted TEXT, legacy_ref TEXT);
 CREATE TABLE IF NOT EXISTS runs (day TEXT PRIMARY KEY, started TEXT, finished TEXT, layers TEXT, counts TEXT, note_path TEXT);
 """
 JSON_COLS = ("aliases", "affected", "scores", "filled_from", "mentions")
@@ -42,9 +42,13 @@ class Store:
         self.db.executescript(SCHEMA)
         # closed_noted: the day whose note showed the closed pair. A store made before the column existed gets it empty,
         # so a pair closed earlier shows once in the next note.
-        if "closed_noted" not in {c[1] for c in self.db.execute("PRAGMA table_info(first_seen)")}:
-            self.db.execute("ALTER TABLE first_seen ADD COLUMN closed_noted TEXT")
-            self.db.commit()
+        # legacy_ref: for a pair whose target names its device, the target as it was before devices were told apart
+        # (project/environment/name) — an order or a close written with that reference still reaches the pair.
+        cols = {c[1] for c in self.db.execute("PRAGMA table_info(first_seen)")}
+        for col in ("closed_noted", "legacy_ref"):
+            if col not in cols:
+                self.db.execute(f"ALTER TABLE first_seen ADD COLUMN {col} TEXT")
+                self.db.commit()
 
     def close(self):
         self.db.close()
@@ -131,15 +135,21 @@ class Store:
             out.append(d)
         return out
 
-    def touch_first_seen(self, target_ref: str, vuln_id: str, day: str) -> str:
+    def touch_first_seen(self, target_ref: str, vuln_id: str, day: str, legacy_ref: str | None = None) -> str:
+        """The pair's first day, recording it when the pair is new. A new pair of a device target whose pair without the
+        device (legacy_ref, from before devices were told apart) is already here starts from that pair: its first day,
+        whether it closed and when the note showed that, and its order. The old pair is left as it is."""
         pair = f"{target_ref}|{vuln_id}"
         r = self.db.execute("SELECT first_seen FROM first_seen WHERE pair=?", (pair,)).fetchone()
         if r:
             self.db.execute("UPDATE first_seen SET last_seen=? WHERE pair=?", (day, pair))
             first = r[0]
         else:
-            self.db.execute("INSERT INTO first_seen (pair, target_ref, vuln_id, first_seen, last_seen) VALUES (?,?,?,?,?)", (pair, target_ref, vuln_id, day, day))
-            first = day
+            old = self.db.execute("SELECT first_seen, closed, order_ref, closed_noted FROM first_seen WHERE pair=?",
+                                  (f"{legacy_ref}|{vuln_id}",)).fetchone() if legacy_ref else None
+            first = min(old[0], day) if old else day
+            self.db.execute("INSERT INTO first_seen (pair, target_ref, vuln_id, first_seen, last_seen, closed, order_ref, closed_noted, legacy_ref) VALUES (?,?,?,?,?,?,?,?,?)",
+                            (pair, target_ref, vuln_id, first, day, *(tuple(old[1:]) if old else (None, None, None)), legacy_ref))
         self.db.commit()
         return first
 
@@ -147,8 +157,9 @@ class Store:
         return {r["pair"]: dict(r) for r in self.db.execute("SELECT * FROM first_seen")}
 
     def set_closed(self, target_ref: str, vuln_id: str, day: str | None, order_ref: str | None = None) -> None:
-        self.db.execute("UPDATE first_seen SET closed=?, closed_noted=NULL, order_ref=COALESCE(?, order_ref) WHERE pair=?",
-                        (day, order_ref, f"{target_ref}|{vuln_id}"))
+        # an order written before devices were told apart names the target without its device: it closes every device's pair
+        self.db.execute("UPDATE first_seen SET closed=?, closed_noted=NULL, order_ref=COALESCE(?, order_ref) WHERE pair=? OR (legacy_ref=? AND vuln_id=?)",
+                        (day, order_ref, f"{target_ref}|{vuln_id}", target_ref, vuln_id))
         self.db.commit()
 
     def set_closed_noted(self, pairs: list[str], day: str) -> None:

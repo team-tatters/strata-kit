@@ -32,8 +32,43 @@ def load_sources(vault: Path) -> dict:
     return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
 
 
+def device_of(item: dict) -> str | None:
+    """The device an item runs on, when its inventory names one (the hand-written devices shape, the Quilt hub's own
+    machine line, or a flat item with device:). "?" — what the hand shape gives a device without a name — and an empty
+    value count as none. A "/" inside the name would read as another level of the reference, so it becomes "-"."""
+    d = str(item.get("device") or "").strip()
+    return d.replace("/", "-") if d and d != "?" else None
+
+
+def target_ref_of(project: str, env: str, name, device: str | None = None) -> str:
+    """project/environment/device/name for an item on a named device, else project/environment/name (the shape every
+    reference had before devices were told apart). The device sits between environment and name so that the first
+    two parts stay project and environment, and the last stays the name, for every reader that splits the reference."""
+    return f"{project}/{env}/{device}/{name}" if device else f"{project}/{env}/{name}"
+
+
+def legacy_ref(target_ref: str, device: str | None) -> str | None:
+    """The reference the same item had before devices were told apart (project/environment/name), or None when the
+    reference has no device part. Old manual links, accepted risks, first-seen pairs and open orders keyed by it
+    still apply to every device of that environment."""
+    if not device:
+        return None
+    parts = str(target_ref).split("/", 3)
+    if len(parts) == 4 and parts[2] == device:
+        return "/".join(parts[:2] + parts[3:])
+    return None
+
+
+def host_ref(item: dict) -> str:
+    """The machine or repository an item belongs to: project/environment, and the device when there is one."""
+    parts, dev = str(item["target_ref"]).split("/"), device_of(item)
+    return "/".join(parts[:3]) if dev and len(parts) >= 4 and parts[2] == dev else "/".join(parts[:2])
+
+
 def inventory_items(vault: Path) -> list[dict]:
-    """Every item of every inventory file, with target_ref = project/environment/name."""
+    """Every item of every inventory file, with target_ref = project/environment/name, or
+    project/environment/device/name when the item names its device (nine Macs of one environment are nine targets,
+    not one). Such an item also carries legacy_target_ref — the reference without the device — for old records."""
     out = []
     for f in sorted((vault / "projects").glob("*/security/inventory/*.yaml")):
         if f.name.endswith(".template.yaml"):
@@ -50,7 +85,11 @@ def inventory_items(vault: Path) -> list[dict]:
             i = dict(i)
             i.setdefault("environment", env)
             i["project"] = project
-            i["target_ref"] = f"{project}/{env}/{i.get('name')}"
+            dev = device_of(i)
+            i["target_ref"] = target_ref_of(project, env, i.get("name"), dev)
+            if dev:
+                i["device"] = dev
+                i["legacy_target_ref"] = target_ref_of(project, env, i.get("name"))
             i["inventory_file"] = str(f.relative_to(vault))
             out.append(i)
     return out
