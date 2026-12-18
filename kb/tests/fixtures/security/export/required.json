@@ -1,0 +1,16 @@
+{
+  "_source": "Required fields taken from the schema files beside this one (test_security_export checks they still agree). bom-1.5.schema.json, spdx.schema.json and jsf-0.82.schema.json: github.com/CycloneDX/specification tag 1.5, schema/. spdx-2.3.schema.json: github.com/spdx/spdx-spec tag v2.3, schemas/spdx-schema.json. Used when jsonschema cannot be imported.",
+  "cyclonedx": {
+    "": ["bomFormat", "specVersion", "version"],
+    "metadata.component": ["type", "name"],
+    "metadata.tools.components[]": ["type", "name"],
+    "components[]": ["type", "name"]
+  },
+  "spdx": {
+    "": ["SPDXID", "creationInfo", "dataLicense", "name", "spdxVersion"],
+    "creationInfo": ["created", "creators"],
+    "packages[]": ["SPDXID", "downloadLocation", "name"],
+    "packages[].externalRefs[]": ["referenceCategory", "referenceLocator", "referenceType"],
+    "relationships[]": ["spdxElementId", "relatedSpdxElement", "relationshipType"]
+  }
+}

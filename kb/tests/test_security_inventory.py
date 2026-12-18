@@ -225,5 +225,104 @@ class DiffAndCliTest(unittest.TestCase):
         self.assertIn("infra/desktop", out)
 
 
+class HistoryTest(unittest.TestCase):
+    """Order 2026.12.18-01 task-02: inventory --write appends one JSON line per package that came in, went out or changed
+    version to projects/<p>/security/inventory/history/<env>.jsonl — append only, nothing when nothing changed. The first
+    write (no list before) records every item as added with baseline true, so the history alone rebuilds the list."""
+    KEYS = {"time", "change", "name", "ecosystem", "from_version", "to_version", "commit", "baseline"}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.vault = Path(self.tmp.name) / "vault"
+        (self.vault / "security").mkdir(parents=True)
+        ws = self.vault.parent
+        (ws / "repo").mkdir()
+        self.lock = ws / "repo" / "uv.lock"
+        self.lock.write_text((FIX / "uv.lock").read_text(encoding="utf-8"), encoding="utf-8")
+        self.cdx = ws / "repo" / "repo.cdx.json"
+        self.cdx.write_text((FIX / "sbom" / "repo.cdx.json").read_text(encoding="utf-8"), encoding="utf-8")
+        (self.vault / "security" / "registry.yaml").write_text(yaml.safe_dump({"targets": [
+            {"project": "demo", "environment": "repo", "kind": "lockfile", "sources": ["{workspace}/repo/uv.lock"], "ecosystem": "pypi"},
+            {"project": "app", "environment": "repo", "kind": "sbom", "sources": ["{workspace}/repo/repo.cdx.json"]}]}), encoding="utf-8")
+        self.old_env = os.environ.get("STRATA_VAULT")
+        os.environ["STRATA_VAULT"] = str(self.vault)
+
+    def tearDown(self):
+        if self.old_env is None:
+            os.environ.pop("STRATA_VAULT", None)
+        else:
+            os.environ["STRATA_VAULT"] = self.old_env
+        self.tmp.cleanup()
+
+    def write(self, project="demo", env="repo"):
+        out = StringIO()
+        with redirect_stdout(out):
+            rc = I.main(["inventory", "--project", project, "--env", env, "--write", "--today", "2026-12-18"])
+        return rc, out.getvalue()
+
+    def lines(self, project="demo", env="repo"):
+        p = I.history_path(self.vault, project, env)
+        self.assertEqual(p, self.vault / "projects" / project / "security" / "inventory" / "history" / f"{env}.jsonl")
+        return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines()] if p.is_file() else []
+
+    def test_first_write_records_every_item_as_added_baseline(self):
+        self.write()
+        got = self.lines()
+        self.assertEqual(sorted((l["change"], l["name"], l["to_version"]) for l in got),
+                         [("added", "markdown-it-py", "3.0.0"), ("added", "pyyaml", "6.0.2")])
+        for l in got:
+            self.assertEqual(set(l), self.KEYS)
+            self.assertTrue(l["baseline"])
+            self.assertIsNone(l["from_version"])
+            self.assertEqual(l["ecosystem"], "pypi")
+            self.assertIsNone(l["commit"])                       # a lockfile says no commit; none is made up
+            self.assertRegex(l["time"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
+
+    def test_no_change_appends_nothing(self):
+        self.write()
+        p = I.history_path(self.vault, "demo", "repo")
+        before = p.read_bytes()
+        rc, out = self.write()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(p.read_bytes(), before)
+
+    def test_change_appends_one_line_and_keeps_the_old_ones(self):
+        self.write()
+        p = I.history_path(self.vault, "demo", "repo")
+        before = p.read_bytes()
+        self.lock.write_text(self.lock.read_text(encoding="utf-8").replace('version = "6.0.2"', 'version = "6.0.3"'), encoding="utf-8")
+        self.write()
+        after = p.read_bytes()
+        self.assertTrue(after.startswith(before))                 # append only
+        new = self.lines()[len(before.splitlines()):]
+        self.assertEqual(len(new), 1)
+        self.assertEqual({k: new[0][k] for k in ("change", "name", "ecosystem", "from_version", "to_version", "baseline")},
+                         {"change": "changed", "name": "pyyaml", "ecosystem": "pypi", "from_version": "6.0.2", "to_version": "6.0.3", "baseline": False})
+
+    def test_added_and_removed_after_the_first_write(self):
+        self.write()
+        n = len(self.lines())
+        self.lock.write_text(self.lock.read_text(encoding="utf-8").replace('name = "markdown-it-py"', 'name = "mdit"'), encoding="utf-8")
+        self.write()
+        new = self.lines()[n:]
+        self.assertEqual(sorted((l["change"], l["name"], l["from_version"], l["to_version"]) for l in new),
+                         [("added", "mdit", None, "3.0.0"), ("removed", "markdown-it-py", "3.0.0", None)])
+        self.assertFalse(any(l["baseline"] for l in new))
+
+    def test_sbom_target_records_its_commit(self):
+        self.write("app", "repo")
+        got = self.lines("app", "repo")
+        self.assertTrue(got)
+        commit = json.loads(self.cdx.read_text(encoding="utf-8"))["metadata"]["component"]["version"]
+        self.assertEqual({l["commit"] for l in got}, {commit})
+        self.assertTrue(all(l["ecosystem"] for l in got))
+
+    def test_check_without_write_records_nothing(self):
+        out = StringIO()
+        with redirect_stdout(out):
+            I.main(["inventory", "--project", "demo", "--env", "repo", "--today", "2026-12-18"])
+        self.assertFalse(I.history_path(self.vault, "demo", "repo").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

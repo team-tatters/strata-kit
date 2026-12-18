@@ -1,7 +1,7 @@
-<!-- strata-kit adapter | core_revision: e2e576f34255 | locale: all | 2026-12-18 -->
+<!-- strata-kit adapter | core_revision: 2a6b5162f30b | locale: all | 2026-12-18 -->
 # strata-kit (Claude Code plugin)
 
-Generated from strata-kit core revision `e2e576f34255`. Do not edit here; regenerate with `tools/gen_claude_plugin.py`.
+Generated from strata-kit core revision `2a6b5162f30b`. Do not edit here; regenerate with `tools/gen_claude_plugin.py`.
 
 ## Install
 

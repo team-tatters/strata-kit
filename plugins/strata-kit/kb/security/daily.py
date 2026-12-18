@@ -1,7 +1,9 @@
 """The daily run (spec AC8, Tech Spec G8; DEC-2026-11-03-03·04): sbom → inventory → collect → match → grade → note, one step
 after another, each failure recorded in the run and the next step still taken. The sbom step makes the SBOM of every
 registry target of kind sbom with a checkout (kb security sbom make, never fetching — the daily run calls no remote);
-a target it could not make is recorded as "만들지 못함 — <reason>" and its last made result and list stay as they were. The run record is security/runs/<day>.yaml; a
+a target it could not make is recorded as "만들지 못함 — <reason>" and its last made result and list stay as they were.
+A target `repo remove` marked retired is neither made nor listed: it is named under `retired` in the run record and
+its SBOM, list and history files stay as they are. The run record is security/runs/<day>.yaml; a
 day without a run gets the one-line "오늘은 보지 못했다" note when the next run notices the gap. With --commit the
 generated files (notes, matches, runs, generated inventories) are committed and pushed the way views-publish does.
 
@@ -56,7 +58,8 @@ def run(vault: Path, today: date, since: date | None = None, http=None, store: S
     own = store is None
     store = store or Store(store_path(vault))
     day = today.isoformat()
-    rec = {"day": day, "started": now_iso(), "finished": None, "steps": {}, "layers": {}, "sources": {}, "counts": {}, "note_path": None, "missed_days": []}
+    rec = {"day": day, "started": now_iso(), "finished": None, "steps": {}, "layers": {}, "sources": {}, "counts": {}, "note_path": None, "missed_days": [],
+           "retired": []}
 
     def step(name, fn):
         try:
@@ -77,6 +80,9 @@ def run(vault: Path, today: date, since: date | None = None, http=None, store: S
         made = []
         rec["sbom"] = made
         for t in I.load_registry(vault).get("targets") or []:
+            if S.retired_of(t):   # retired by `repo remove`: not refreshed, files stay (order 2026.12.18-01 task-04)
+                rec["retired"].append(f"{t.get('project')}/{t.get('environment')}")
+                continue
             if t.get("kind") != "sbom" or not t.get("checkout"):
                 continue
             project, env = t.get("project"), t.get("environment") or S.DEFAULT_ENV
@@ -97,6 +103,8 @@ def run(vault: Path, today: date, since: date | None = None, http=None, store: S
         links = I.manual_links(vault)
         lines, differs, snaps = [], 0, []
         for t in reg.get("targets") or []:
+            if S.retired_of(t):   # named once under rec["retired"] by the sbom step; its list and history stay
+                continue
             write = write_inventory and t.get("kind") != "manual"
             try:
                 ls, d = I.run_target(t, vault, links, write, today)
@@ -195,6 +203,8 @@ def render(rec: dict) -> list[str]:
             lines.append(f"  SBOM {m['target']}: 만들지 못함 — {m['reason']} (마지막으로 만든 때: {m.get('last_made_at') or '없음'})")
     if snaps:
         lines.append("  스냅샷 목록: " + ", ".join(f"{s['target']} " + (f"✗ {s['error']}" if s.get("error") else f"{s['items']}항목") for s in snaps))
+    if rec.get("retired"):
+        lines.append(f"  해제된 대상은 건너뜀: {', '.join(rec['retired'])} (파일은 그대로)")
     if rec["missed_days"]:
         lines.append(f"  보지 못한 날: {', '.join(rec['missed_days'])} (한 줄 노트 생성)")
     if rec.get("note_path"):

@@ -3,14 +3,22 @@ built from the targets in $STRATA_VAULT/security/registry.yaml. Without --write 
 file and the difference (added · removed · version changed) is printed — exit 0 when nothing differs, 1 when something
 does; with --write the file is written and the same difference printed. Manual targets are only checked.
 
+Each --write that changes a list appends one JSON line per package that came in, went out or changed version to
+projects/<p>/security/inventory/history/<env>.jsonl (order 2026.12.18-01 task-02): {time, change (added · removed ·
+changed), name, ecosystem, from_version, to_version, commit, baseline}. The file is only appended to; nothing is
+appended when nothing changed. A first write (no list before) records every item as added with baseline true.
+
+A target `repo remove` marked retired is skipped (one line, exit 0 for it): its list and history are not written.
+
   python3 -m kb security inventory --project P --env E [--write]
   python3 -m kb security inventory --all [--write]
 """
 from __future__ import annotations
 
 import argparse
+import json
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import yaml
@@ -29,6 +37,10 @@ def sources_path(vault: Path) -> Path:
 
 def inventory_path(vault: Path, project: str, environment: str) -> Path:
     return vault / "projects" / project / "security" / "inventory" / f"{environment}.yaml"
+
+
+def history_path(vault: Path, project: str, environment: str) -> Path:
+    return inventory_path(vault, project, environment).parent / "history" / f"{environment}.jsonl"
 
 
 def load_registry(vault: Path) -> dict:
@@ -60,10 +72,10 @@ def key(i: dict) -> str:
     return f"{i.get('device', '')}/{i.get('name')}"
 
 
-def diff(old: list[dict], new: list[dict]) -> dict:
-    """Keyed by identifier-without-version (or device/name): added · removed · changed [(name, old_version, new_version)].
-    A key that appears more than once on either side (the same package at two versions in one lockfile) is compared by
-    its full identifier instead, so it shows as added/removed, never as a false version change."""
+def changes(old: list[dict], new: list[dict]) -> list[tuple[str, dict | None, dict | None]]:
+    """[(change, old_item, new_item)] with change added · removed · changed, keyed by identifier-without-version (or
+    device/name). A key that appears more than once on either side (the same package at two versions in one lockfile)
+    is compared by its full identifier instead, so it shows as added/removed, never as a false version change."""
     from collections import Counter
     co, cn = Counter(key(i) for i in old), Counter(key(i) for i in new)
     multi = {k for k, c in (co + cn).items() if co[k] > 1 or cn[k] > 1}
@@ -73,10 +85,45 @@ def diff(old: list[dict], new: list[dict]) -> dict:
         return (k + "@" + str(i.get("version"))) if k in multi else k
     o = {k2(i): i for i in old}
     n = {k2(i): i for i in new}
-    added = [n[k] for k in n if k not in o]
-    removed = [o[k] for k in o if k not in n]
-    changed = [(n[k]["name"], str(o[k].get("version")), str(n[k].get("version"))) for k in n if k in o and str(o[k].get("version")) != str(n[k].get("version"))]
-    return {"added": added, "removed": removed, "changed": changed}
+    return ([("added", None, n[k]) for k in n if k not in o]
+            + [("removed", o[k], None) for k in o if k not in n]
+            + [("changed", o[k], n[k]) for k in n if k in o and str(o[k].get("version")) != str(n[k].get("version"))])
+
+
+def diff(old: list[dict], new: list[dict]) -> dict:
+    """added · removed · changed [(name, old_version, new_version)], as `changes` finds them."""
+    c = changes(old, new)
+    return {"added": [b for ch, a, b in c if ch == "added"], "removed": [a for ch, a, b in c if ch == "removed"],
+            "changed": [(b["name"], str(a.get("version")), str(b.get("version"))) for ch, a, b in c if ch == "changed"]}
+
+
+def ecosystem_of(item: dict, declared=None) -> str | None:
+    """The item's ecosystem, else the purl type of its identifier, else the registry's ecosystem when it is one name."""
+    if item.get("ecosystem") and item["ecosystem"] != "unknown":
+        return str(item["ecosystem"])
+    ident = str(item.get("identifier") or "")
+    if ident.startswith("pkg:") and "/" in ident:
+        return ident[4:].split("/", 1)[0]
+    return declared if isinstance(declared, str) else None
+
+
+def history_lines(old: list[dict], new: list[dict], at: str, commit: str | None, declared=None,
+                  baseline: bool = False) -> list[dict]:
+    """One history line per change between two lists (see the module docstring)."""
+    def version(i):
+        return None if i is None or i.get("version") is None else str(i.get("version"))
+    return [{"time": at, "change": ch, "name": (b or a)["name"], "ecosystem": ecosystem_of(b or a, declared),
+             "from_version": version(a), "to_version": version(b), "commit": commit, "baseline": baseline}
+            for ch, a, b in changes(old, new)]
+
+
+def append_history(path: Path, lines: list[dict]) -> None:
+    """Append only — the file is never rewritten, a line never removed."""
+    if not lines:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        f.write("".join(json.dumps(l, ensure_ascii=False) + "\n" for l in lines))
 
 
 def render_diff(label: str, d: dict) -> list[str]:
@@ -191,6 +238,8 @@ def run_target(target: dict, vault: Path, links: dict[str, str], write: bool, to
     """Returns (lines, differs_or_problem)."""
     project, env = target["project"], target["environment"]
     label = f"{project}/{env}"
+    if sbom.retired_of(target):   # retired by `repo remove`: not refreshed, its list and history stay as they are
+        return [f"{label}: 건너뜀 — 해제됨 {sbom.retired_of(target)}: {target.get('retired_reason') or ''}".rstrip()], False
     if target.get("status") in ("pending", "manual-input") and not target.get("sources") and target.get("kind") != "snapshot":
         return [f"{label}: 건너뜀 — {target.get('status')}: {target.get('note', '')}".rstrip()], False
     if target.get("kind") == "manual":
@@ -215,7 +264,11 @@ def run_target(target: dict, vault: Path, links: dict[str, str], write: bool, to
         if target.get("kind") == "sbom":   # where the SBOM comes from, and since when each item is at its version
             head = sbom.head(vault, target, paths)
             items = stamp(before, items, head["committed_at"])
+        first = not path.is_file()
         write_inventory(path, project, env, items, refs, today, sbom_head=head)
+        at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        append_history(history_path(vault, project, env),
+                       history_lines(before, items, at, (head or {}).get("commit"), target.get("ecosystem"), baseline=first))
         lines.append(f"  → {path.relative_to(vault)} ({len(items)}항목, 눈이 없는 대상 후보 {sum(1 for i in items if i.get('blind_candidate'))})")
     return lines, differs
 

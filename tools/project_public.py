@@ -14,6 +14,14 @@ file:line, which is the to-do list for neutralising the development sources; not
   python3 tools/project_public.py fingerprint public/docs/ko/<page>.md   # translated_from for its en/ja/zh/es/fr pages
   python3 tools/project_public.py preview --out DIR     # working tree, draft pages included — for building the site
                                                         # locally (DEC-2026-11-02-10); never publish a preview
+  python3 tools/project_public.py notes NOTES.md --out DIR      # release-notes draft for the sync in DIR
+  python3 tools/project_public.py release NOTES.md --out DIR    # check the notes; --publish creates the release
+
+Every public sync gets a GitHub release (DEC-2026-12-18-01): tag v<plugin version> (0.1.<commit count>, what
+`claude plugin` shows) at the sync commit, title "strata-kit <version>", notes written for readers — English first,
+then Korean, with no order, task, decision or private pull request ids. `notes` drafts them from the commits since the
+previous sync (read from DIR's .strata-projection.yaml history); `release` refuses notes with a deny pattern, an
+internal id, a TODO left in, or a missing language, and refuses a sync that is not committed and pushed.
 
 `build` refuses to write when there are deny hits or a ready Korean page lacks its current English translation.
 Japanese, Chinese, Spanish and French pages never block it: a missing or stale one is listed under "docs translations"
@@ -379,10 +387,141 @@ def run_tests(out: Path) -> int:
     return rc
 
 
+RECORD = ".strata-projection.yaml"
+# Internal references that mean nothing outside the development repository (DEC-2026-12-18-01): order and task ids,
+# decision ids, pull request numbers of the private repository, and the draft's own to-do marker.
+INTERNAL_REFS = [
+    (r"\bDEC-\d{4}-\d{2}-\d{2}-\d+", "decision id"),
+    (r"\d{4}\.\d{2}\.\d{2}-\d{2}", "order id"),
+    (r"\btask-\d+", "task id"),
+    (r"(?<![\w/])#\d+\b", "pull request number"),
+    (r"(?:오더|order)\s+\d", "order reference"),
+    (r"\bTODO\b", "draft marker left in"),
+]
+# a trailing parenthetical that only carries such references, e.g. "(오더 2026.12.17-01 task-02)"
+_TRAILING_REF = re.compile(r"\s*\((?:[^()]*?(?:오더|order|task-\d|DEC-\d|#\d|PR\s*#?\d)[^()]*)\)\s*$", re.I)
+
+
+def _record(text: str) -> str | None:
+    m = re.search(r"^source_revision:\s*([0-9a-f]{7,40})", text or "", re.M)
+    return m.group(1) if m else None
+
+
+def _git_show(out: Path, ref: str) -> str:
+    p = subprocess.run(["git", "-C", str(out), "show", f"{ref}:{RECORD}"], capture_output=True, text=True)
+    return p.stdout if p.returncode == 0 else ""
+
+
+def released_version(out: Path, ref: str | None = None) -> str:
+    """The plugin version the public tree carries — at a commit (ref) or in the working tree (None)."""
+    rel = f"{PLUGIN_DIR}/.claude-plugin/plugin.json"
+    if ref is None:
+        text = (out / rel).read_text(encoding="utf-8")
+    else:
+        text = subprocess.run(["git", "-C", str(out), "show", f"{ref}:{rel}"], capture_output=True, text=True, check=True).stdout
+    return json.loads(text)["version"]
+
+
+def sync_range(out: Path, since: str | None = None) -> tuple[str, str]:
+    """(previous source revision, this source revision) for the sync in out. Before the commit the working tree's
+    record is this sync and HEAD's the previous one; after it, HEAD's is this sync and HEAD~1's the previous one."""
+    work = _record((out / RECORD).read_text(encoding="utf-8")) if (out / RECORD).is_file() else None
+    head = _record(_git_show(out, "HEAD"))
+    if work and work != head:
+        cur, prev = work, head
+    else:
+        cur, prev = head, _record(_git_show(out, "HEAD~1"))
+    if not cur:
+        raise SystemExit(f"{out} has no {RECORD}: build the projection first")
+    prev = since or prev
+    if not prev:
+        raise SystemExit("no previous sync recorded: give --since <development revision>")
+    return prev, cur
+
+
+def clean_subject(subject: str) -> str:
+    """A commit subject without the trailing parenthetical of internal references."""
+    return _TRAILING_REF.sub("", subject).strip()
+
+
+def notes_draft(repo: Path, out: Path, since: str | None = None) -> str:
+    """A release-notes draft for the sync in out (DEC-2026-12-18-01): the commits since the previous sync, cleaned of
+    internal references, under English and Korean sections to be rewritten for readers. Never published as is —
+    the TODO markers make `release` refuse it until they are gone."""
+    prev, cur = sync_range(out, since)
+    log = git(repo, "log", "--no-merges", "--format=%h %s", f"{prev}..{cur}").splitlines()
+    version = released_version(out)
+    lines = [f"<!-- strata-kit {version} · source {prev[:7]}..{cur[:7]} · {len(log)} commits — rewrite for readers, "
+             f"English first then Korean; no order, task, decision or pull request ids; then remove every TODO -->", "",
+             "<!-- commits (cleaned):"]
+    lines += [f"  - {clean_subject(s.split(' ', 1)[1] if ' ' in s else s)}" for s in log]
+    lines += ["-->", "", "Changes since the previous sync.", "", "## TODO: a heading per change readers notice", "- TODO", "",
+              "---", "", "이전 동기화 이후 바뀐 것.", "", "- **TODO**: 읽는 사람이 알아챌 변화마다 한 줄", "",
+              "Install / update: `claude plugin marketplace update strata-kit && claude plugin update strata-kit@strata-kit`", ""]
+    return "\n".join(lines)
+
+
+def check_notes(text: str, m: dict) -> list[str]:
+    """Problems that keep release notes from being published: a deny pattern, an internal reference, a draft marker,
+    or a missing English or Korean part."""
+    body = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    probs = []
+    for d in m.get("deny") or []:
+        if re.search(d["pattern"], body, re.I):
+            probs.append(f"deny pattern {d['pattern']} ({d.get('why', '')})")
+    for pat, why in INTERNAL_REFS:
+        hit = re.search(pat, body, re.I if why != "draft marker left in" else 0)
+        if hit:
+            probs.append(f"{why}: {hit.group(0)!r}")
+    if not re.search(r"[A-Za-z]{4,}\s+[A-Za-z]{3,}", body):
+        probs.append("no English part")
+    if not re.search(r"[가-힣]", body):
+        probs.append("no Korean part")
+    return probs
+
+
+def remote_slug(out: Path) -> str:
+    url = git(out, "remote", "get-url", "origin").strip()
+    m = re.search(r"[:/]([^/:]+/[^/]+?)(?:\.git)?$", url)
+    if not m:
+        raise SystemExit(f"cannot read owner/name from the origin of {out}: {url}")
+    return m.group(1)
+
+
+def release(repo: Path, out: Path, notes: Path, m: dict, publish: bool) -> int:
+    """Check the notes and create the GitHub release v<plugin version> at the public HEAD (DEC-2026-12-18-01).
+    The sync must be committed and pushed first; without --publish it only prints what it would run."""
+    if git(out, "status", "--porcelain").strip():
+        print(f"release refused: {out} has uncommitted changes — commit and push the sync first", file=sys.stderr)
+        return 1
+    head = git(out, "rev-parse", "HEAD").strip()
+    remote = subprocess.run(["git", "-C", str(out), "ls-remote", "origin", "HEAD"], capture_output=True, text=True).stdout.split()
+    if publish and (not remote or remote[0] != head):
+        print(f"release refused: the public HEAD {head[:7]} is not on origin — push the sync first", file=sys.stderr)
+        return 1
+    probs = check_notes(notes.read_text(encoding="utf-8"), m)
+    if probs:
+        print("release refused: the notes are not ready", file=sys.stderr)
+        for p in probs:
+            print(f"  {p}", file=sys.stderr)
+        return 1
+    version = released_version(out, "HEAD")
+    cmd = ["gh", "release", "create", f"v{version}", "-R", remote_slug(out), "--target", head,
+           "--title", f"strata-kit {version}", "--notes-file", str(notes), "--latest"]
+    print("notes: ok · " + " ".join(cmd))
+    if not publish:
+        print("(not published — add --publish)")
+        return 0
+    return subprocess.run(cmd).returncode
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("action", choices=["scan", "build", "preview", "fingerprint"])
-    ap.add_argument("path", nargs="?", help="fingerprint: a public/docs/ko page — prints the translated_from value for its translations")
+    ap.add_argument("action", choices=["scan", "build", "preview", "fingerprint", "notes", "release"])
+    ap.add_argument("path", nargs="?", help="fingerprint: a public/docs/ko page — prints the translated_from value for its translations; "
+                    "notes: where to write the draft (default: print); release: the finished notes file")
+    ap.add_argument("--since", help="notes: the development revision of the previous sync, when the public history does not say")
+    ap.add_argument("--publish", action="store_true", help="release: create the release (otherwise only check and print)")
     ap.add_argument("--repo", default=str(KIT))
     ap.add_argument("--rev", default="HEAD")
     ap.add_argument("--out", help="build: the public working tree")
@@ -395,6 +534,21 @@ def main(argv: list[str] | None = None) -> int:
             ap.error("fingerprint needs a public/docs/ko page")
         print(fingerprint((repo / a.path).read_bytes()))
         return 0
+    if a.action in ("notes", "release"):
+        if not a.out:
+            ap.error(f"{a.action} needs --out (the public working tree)")
+        out = Path(a.out).resolve()
+        if a.action == "notes":
+            draft = notes_draft(repo, out, a.since)
+            if a.path:
+                Path(a.path).write_text(draft, encoding="utf-8")
+                print(f"draft written to {a.path} — rewrite it, then: release {a.path} --out {a.out}")
+            else:
+                print(draft)
+            return 0
+        if not a.path:
+            ap.error("release needs the notes file")
+        return release(repo, out, Path(a.path), load_manifest(repo, a.rev), a.publish)
     if a.action == "preview":
         a.rev = WORKTREE
     m, pairs = plan(repo, a.rev, drafts=a.action == "preview")

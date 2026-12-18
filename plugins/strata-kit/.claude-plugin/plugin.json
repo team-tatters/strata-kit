@@ -1,7 +1,7 @@
 {
   "name": "strata-kit",
-  "version": "0.1.503",
-  "description": "Strata methodology kit: recommendation cards, profiles, skills, the guidance wizard and the knowledge-base engine (core e2e576f34255; en ko ja zh es fr)",
+  "version": "0.1.517",
+  "description": "Strata methodology kit: recommendation cards, profiles, skills, the guidance wizard and the knowledge-base engine (core 2a6b5162f30b; en ko ja zh es fr)",
   "author": {
     "name": "n0roo"
   }

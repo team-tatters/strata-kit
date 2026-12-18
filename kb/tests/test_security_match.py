@@ -2,7 +2,9 @@
 and range (and stays as out-of-range when fixed), a Debian package matches a notice by codename/package and installed
 version, a target without an identifier matches its manual link's advisories by range text and its newer releases as
 new posts, macOS matches the newest security release of its major line, a target with neither identifier nor link is
-a blind target, an unparsable version is kept as unknown, and the version comparator orders deb and dotted versions."""
+a blind target, an unparsable version is kept as unknown, and the version comparator orders deb and dotted versions.
+Order 2026.12.18-01 task-05: every match line, and its copy in matches/<day>.yaml, carries the id of the source record
+it came from (record_id) — the first step of following a finding back to its evidence (kb/security/CONTRACT.md)."""
 import sys
 import unittest
 from pathlib import Path
@@ -32,6 +34,50 @@ RECORDS = [
     record("msrc:2026-Oct", "post", "os-vendor", "msrc", version="2026-Oct", published="2026-10-14", affected=[{"kind": "product", "identifier": "Windows"}]),
 ]
 LINKS = {"demo/dev/traefik": "github-releases:traefik/traefik"}
+
+
+class RecordIdTest(unittest.TestCase):
+    """Pinned: a match names its source record by record_id, for every way of matching."""
+
+    ITEMS = [item("pyyaml", "5.3", "library", "pkg:pypi/pyyaml@5.3", "osv"),
+             item("curl", "8.5.0-2ubuntu10.16", "package", "pkg:deb/ubuntu/curl@8.5.0-2ubuntu10.16?distro=noble", "ubuntu-usn", codename="noble"),
+             item("traefik", "v3.7.16", "image", source="github-releases:traefik/traefik"),
+             item("macOS", "26.6.2 (25G83)", "os", source="apple-security-releases", device="a"),
+             item("Windows", "11 25H2", "os", source="msrc", device="c")]
+
+    def test_every_match_carries_the_id_of_its_source_record(self):
+        res = M.match_items(self.ITEMS, RECORDS, LINKS, DAY, since="2026-10-01")
+        by_id = {r["id"]: r for r in RECORDS}
+        self.assertLessEqual({"identifier", "manual-link", "version-line", "vendor-notice"},
+                             {m["matched_by"] for m in res["matches"]})            # every way of matching is in the sample
+        for m in res["matches"]:
+            self.assertIn("record_id", m)
+            rec = by_id[m["record_id"]]                                         # a real record, not a made-up key
+            self.assertEqual(m["vuln_id"], rec.get("vuln_id") or rec["id"])
+        self.assertEqual(by_id[self.find(res, "/pyyaml")["record_id"]]["id"], "osv:GHSA-1")
+        self.assertEqual(self.find(res, "/curl")["record_id"], "ubuntu-usn:USN-1")
+
+    @staticmethod
+    def find(res, suffix):
+        return next(m for m in res["matches"] if m["target_ref"].endswith(suffix))
+
+    def test_the_written_matches_keep_record_id_and_the_records_under_it(self):
+        import tempfile
+        import yaml
+        res = M.match_items(self.ITEMS, RECORDS, LINKS, DAY, since="2026-10-01")
+        res.update(day=DAY, counts={})
+        by_id = {r["id"]: r for r in RECORDS}
+
+        class Store:
+            def record(self, rid):
+                return by_id.get(rid)
+
+        with tempfile.TemporaryDirectory() as d:
+            p = M.write_matches(Path(d), res, Store())
+            doc = yaml.safe_load(p.read_text(encoding="utf-8"))
+        self.assertTrue(doc["matches"])
+        self.assertEqual([m["record_id"] for m in doc["matches"]], [m["record_id"] for m in res["matches"]])
+        self.assertEqual(set(doc["records"]), {m["record_id"] for m in doc["matches"]})
 
 
 class VersionsTest(unittest.TestCase):

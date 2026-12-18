@@ -1,0 +1,47 @@
+# 내보내기 시험의 목록 — inventory --write 가 쓰는 꼴을 줄인 것 (os · 패키지 · 이미지 · 라이브러리 · 눈이 없는 후보)
+project: demo
+environment: prod
+origin: generated
+generated_at: '2026-12-01'
+source_ref:
+- workspace/demo/compose.yml
+counts:
+  items: 5
+  blind_candidates: 1
+items:
+- name: ubuntu
+  version: '22.04'
+  environment: prod
+  kind: os
+  source: usn
+  identifier: none
+  device: web-1
+- name: openssl
+  version: 3.0.2-0ubuntu1.18
+  environment: prod
+  kind: package
+  source: usn
+  identifier: pkg:deb/ubuntu/openssl@3.0.2-0ubuntu1.18?distro=ubuntu-22.04
+  device: web-1
+- name: api
+  version: '1.4'
+  environment: prod
+  kind: image
+  source: internal-build
+  identifier: none
+  image: registry.example/acme/api
+- name: '@types/react'
+  version: 19.3.0
+  environment: prod
+  kind: library
+  source: osv
+  identifier: pkg:npm/%40types/react@19.3.0
+  ecosystem: npm
+  depth: direct
+- name: containers
+  version: unknown
+  environment: prod
+  kind: image
+  source: none
+  identifier: none
+  blind_candidate: true

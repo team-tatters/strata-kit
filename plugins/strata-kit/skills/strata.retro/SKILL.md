@@ -37,7 +37,7 @@ skill:
   - 'the person asks for the agent''s verdict: give the evidence on both sides and ask what they make of it; state an opinion only when asked twice, labelled as one'
   - 'the bundle is empty for the conditions: say so and widen the period or drop the filter with the person'
 ```
-<!-- strata-kit adapter | core_revision: e2e576f34255 | locale: all | 2026-12-18 -->
+<!-- strata-kit adapter | core_revision: 2a6b5162f30b | locale: all | 2026-12-18 -->
 
 > Language: the session header names the locale (`locale xx`). When it is not `en`, read `i18n/<xx>.md` in this skill's folder and follow it in place of the body below — the same steps, translated.
 

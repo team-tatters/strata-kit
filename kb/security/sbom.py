@@ -14,7 +14,8 @@ writes two files, both under a folder git ignores:
 The checkout is only read: git rev-parse, show and archive, plus one read of the origin address when the target has no
 `repo`; git fetch only with --fetch. Files of the working copy are never read. The container gets the content read-only,
 no network unless the content has a go.mod, and three facts (repository, commit, commit time) — nothing of the caller's
-environment. The same commit with the same image is not made again (--force does).
+environment. The same commit with the same image is not made again (--force does). A target `repo remove` marked
+retired is refused (code 2) and its files are left as they are.
 
 Exit code: 0 made or already there · 1 failed · 2 refused (arguments, registry) · 3 cannot make (no docker, daemon
 down, no checkout). Only a made result changes the two files.
@@ -435,6 +436,8 @@ def _make(vault, target, ref, fetch, force, runner, image_dir, environ, log) -> 
     project, env = str(target.get("project") or ""), str(target.get("environment") or DEFAULT_ENV)
     if not _NAME.match(project) or not _NAME.match(env):
         raise _Stop(EXIT_REFUSED, f"프로젝트·환경 이름을 경로로 쓸 수 없다 — {project!r}/{env!r}")
+    if retired_of(target):
+        raise _Stop(EXIT_REFUSED, f"해제된 대상 — {project}/{env} ({retired_of(target)}). 만들지 않고 파일은 그대로 둔다")
     if target.get("kind") != "sbom" or not target.get("checkout"):
         raise _Stop(EXIT_REFUSED, "만드는 대상이 아니다 — 등록부에 kind: sbom 과 checkout 이 있어야 한다")
     ref = str(ref or target.get("ref") or DEFAULT_REF)
@@ -506,6 +509,13 @@ def _make(vault, target, ref, fetch, force, runner, image_dir, environ, log) -> 
         return Outcome(EXIT_OK, "made", "", record, dest)
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def retired_of(target: dict) -> str | None:
+    """The retired date `repo remove` wrote on the target, as text; None when it is not retired. A daily, inventory or
+    sbom run does not refresh a retired target — its SBOM, list and history stay as they are."""
+    v = (target or {}).get("retired")
+    return (v.isoformat() if hasattr(v, "isoformat") else str(v)) if v else None
 
 
 def find_target(registry: dict, project: str, env: str) -> dict | None:

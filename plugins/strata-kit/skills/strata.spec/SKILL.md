@@ -38,7 +38,7 @@ skill:
   - 'the request contradicts a must card: stop and explain the card'
   - 'requirements cannot be stated without a decision from the user: stop and ask one question'
 ```
-<!-- strata-kit adapter | core_revision: e2e576f34255 | locale: all | 2026-12-18 -->
+<!-- strata-kit adapter | core_revision: 2a6b5162f30b | locale: all | 2026-12-18 -->
 
 > Language: the session header names the locale (`locale xx`). When it is not `en`, read `i18n/<xx>.md` in this skill's folder and follow it in place of the body below — the same steps, translated.
 

@@ -255,5 +255,70 @@ class PluginProjectionTest(unittest.TestCase):
         self.assertEqual(pp.main(["--repo", str(self.repo), "build", "--out", str(self.out)]), 1)
 
 
+class ReleaseNotesTest(unittest.TestCase):
+    """DEC-2026-12-18-01: every sync gets a release v<plugin version>; notes are drafted from the commits since the
+    previous sync with internal references removed, and refused while they carry a deny pattern, an internal id, a
+    TODO or only one language."""
+    M = {"deny": [{"pattern": "acme[-_]internal", "why": "client"}]}
+    GOOD = "Changes since the previous sync.\n\n- Worktrees are proposed when tasks can run in parallel.\n\n---\n\n- 병렬이 가능하면 작업 트리를 제안합니다.\n"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        r = Path(self.tmp.name).resolve()
+        self.dev, self.pub = r / "dev", r / "pub"
+        self.dev.mkdir(); self.pub.mkdir()
+        git(self.dev, "init", "-q")
+        self.revs = []
+        for i, subject in enumerate(["base", "kb worktree plan (오더 2026.12.17-01 task-02)", "fix (#79)"]):
+            (self.dev / f"f{i}").write_text(str(i)); git(self.dev, "add", "-A"); git(self.dev, "commit", "-q", "-m", subject)
+            self.revs.append(subprocess.run(["git", "-C", str(self.dev), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip())
+        git(self.pub, "init", "-q")
+        self.sync(self.revs[0], "0.1.1"); git(self.pub, "add", "-A"); git(self.pub, "commit", "-q", "-m", "sync 1")
+        self.sync(self.revs[2], "0.1.3")   # the next sync, built but not committed
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def sync(self, rev, version):
+        (self.pub / pp.RECORD).write_text(f"source_revision: {rev}\n")
+        d = self.pub / pp.PLUGIN_DIR / ".claude-plugin"; d.mkdir(parents=True, exist_ok=True)
+        (d / "plugin.json").write_text(json.dumps({"version": version}))
+
+    def test_clean_subject_drops_the_trailing_internal_references(self):
+        self.assertEqual(pp.clean_subject("kb worktree plan (오더 2026.12.17-01 task-02)"), "kb worktree plan")
+        self.assertEqual(pp.clean_subject("fix (#79)"), "fix")
+        self.assertEqual(pp.clean_subject("skip hook entries (source: hook)"), "skip hook entries (source: hook)")
+
+    def test_range_before_and_after_the_commit(self):
+        self.assertEqual(pp.sync_range(self.pub), (self.revs[0], self.revs[2]))
+        git(self.pub, "add", "-A"); git(self.pub, "commit", "-q", "-m", "sync 2")
+        self.assertEqual(pp.sync_range(self.pub), (self.revs[0], self.revs[2]))
+        self.assertEqual(pp.sync_range(self.pub, since=self.revs[1]), (self.revs[1], self.revs[2]))
+
+    def test_draft_lists_cleaned_commits_and_is_refused_until_rewritten(self):
+        draft = pp.notes_draft(self.dev, self.pub)
+        self.assertIn("strata-kit 0.1.3", draft)
+        self.assertIn("  - kb worktree plan\n", draft)
+        self.assertNotIn("base", draft.split("commits (cleaned):")[1].split("-->")[0])   # only after the previous sync
+        self.assertIn("draft marker left in: 'TODO'", pp.check_notes(draft, self.M))
+
+    def test_check_notes(self):
+        self.assertEqual(pp.check_notes(self.GOOD, self.M), [])
+        self.assertEqual(pp.check_notes("<!-- DEC-2026-12-18-01 -->\n" + self.GOOD, self.M), [])   # comments are not published
+        for bad, why in [(" See #78.", "pull request number"), (" Order 2026.12.17-01.", "order id"),
+                         (" DEC-2026-12-18-01", "decision id"), (" acme-internal", "deny pattern")]:
+            self.assertTrue(any(p.startswith(why) for p in pp.check_notes(self.GOOD + bad, self.M)), bad)
+        self.assertIn("no Korean part", pp.check_notes("Changes since the previous sync.", self.M))
+
+    def test_release_refuses_an_uncommitted_sync_and_prints_without_publish(self):
+        notes = Path(self.tmp.name) / "notes.md"; notes.write_text(self.GOOD)
+        self.assertEqual(pp.release(self.dev, self.pub, notes, self.M, publish=False), 1)
+        git(self.pub, "add", "-A"); git(self.pub, "commit", "-q", "-m", "sync 2")
+        git(self.pub, "remote", "add", "origin", "git@example:team/kit.git")
+        self.assertEqual(pp.release(self.dev, self.pub, notes, self.M, publish=False), 0)
+        self.assertEqual(pp.released_version(self.pub, "HEAD"), "0.1.3")
+        self.assertEqual(pp.remote_slug(self.pub), "team/kit")
+
+
 if __name__ == "__main__":
     unittest.main()

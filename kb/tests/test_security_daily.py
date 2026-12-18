@@ -3,7 +3,9 @@ counts and a note; a step that fails is recorded and the later steps still run; 
 the one-line "오늘은 보지 못했다" note; nothing is committed without --commit.
 Order 2026.11.11-01 task-04: before the inventory the run makes the SBOM of every registry target of kind sbom with a
 checkout, without fetching; a day it cannot (docker down, no checkout) is recorded as "만들지 못함 — <reason>", the later
-steps still run and the list of before stays with its last made time. docker is never started here."""
+steps still run and the list of before stays with its last made time. docker is never started here.
+Order 2026.12.18-01 task-04: a target retired by `repo remove` is not refreshed — no SBOM made, no list or history
+written — and its files stay byte for byte."""
 import json
 import os
 import shutil
@@ -134,8 +136,8 @@ class PlayedDocker:
         return S.Done(0)
 
 
-class DailySbomTest(VaultCase):
-    """The registry also has a target the core makes itself."""
+class SbomVaultCase(VaultCase):
+    """The registry also has a target the core makes itself. No tests of its own."""
 
     def setUp(self):
         super().setUp()
@@ -164,6 +166,8 @@ class DailySbomTest(VaultCase):
     def daily(self, day):
         return D.run(self.vault, day, since=date(2026, 10, 1), http=self.http, store=self.store, log=lambda m: None, sbom_runner=self.docker)
 
+
+class DailySbomTest(SbomVaultCase):
     def test_makes_before_the_inventory_and_never_fetches(self):
         head = self.git("rev-parse", "HEAD")
         rec = self.daily(date(2026, 11, 3))
@@ -228,6 +232,67 @@ class DailySbomTest(VaultCase):
         self.assertEqual((rec["steps"]["sbom"], rec["sbom"]), ({"status": "ok"}, []))
         self.assertEqual((self.docker.git_calls, self.docker.docker_calls), ([], []))
         self.assertNotIn("SBOM", "\n".join(D.render(rec)))
+
+
+class DailyRetiredTest(SbomVaultCase):
+    """A target `repo remove` retired is skipped by daily, inventory and sbom make; its files stay as they were."""
+
+    def retire(self):
+        from kb.security import repo as R
+        r = R.remove(self.vault, "fx", "repo", "보관함", today=date(2026, 11, 3))
+        self.assertEqual((r.code, r.status), (0, "retired"), r.reason)
+
+    def files(self) -> dict:
+        paths = [S.result_path(self.vault, "fx", "repo"), S.log_path(self.vault, "fx", "repo"),
+                 self.list_path, I.history_path(self.vault, "fx", "repo")]
+        for p in paths:
+            self.assertTrue(p.is_file(), p)
+        return {p: p.read_bytes() for p in paths}
+
+    def test_daily_skips_a_retired_target_and_its_files_stay(self):
+        self.daily(date(2026, 11, 3))
+        self.retire()
+        before = self.files()
+        self.commit("src.txt", "a new commit after retiring\n")
+        runs, gits = len([c for c in self.docker.docker_calls if c[0] == "run"]), len(self.docker.git_calls)
+        rec = self.daily(date(2026, 11, 4))
+        self.assertEqual(rec["steps"]["sbom"], {"status": "ok"})
+        self.assertEqual(rec["steps"]["inventory"], {"status": "ok"})
+        self.assertEqual(rec["sbom"], [])
+        self.assertEqual(rec["retired"], ["fx/repo"])
+        self.assertEqual(len([c for c in self.docker.docker_calls if c[0] == "run"]), runs)
+        self.assertEqual(len(self.docker.git_calls), gits)                                      # the checkout is not even read
+        self.assertEqual(self.files(), before)
+        self.assertIn("해제된 대상은 건너뜀: fx/repo", "\n".join(D.render(rec)))
+        run_file = yaml.safe_load((self.vault / "security" / "runs" / "2026-11-04.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(run_file["retired"], ["fx/repo"])
+
+    def test_inventory_does_not_write_a_retired_target(self):
+        self.daily(date(2026, 11, 3))
+        self.retire()
+        before = self.files()
+        target = S.find_target(I.load_registry(self.vault), "fx", "repo")
+        lines, differs = I.run_target(target, self.vault, {}, True, date(2026, 11, 5))
+        self.assertFalse(differs)
+        self.assertEqual(lines, ["fx/repo: 건너뜀 — 해제됨 2026-11-03: 보관함"])
+        self.assertEqual(self.files(), before)
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = I.main(["inventory", "--all", "--write", "--today", "2026-11-05"])
+        self.assertIn("fx/repo: 건너뜀 — 해제됨", out.getvalue())
+        self.assertEqual(self.files(), before)
+
+    def test_sbom_make_refuses_a_retired_target(self):
+        self.daily(date(2026, 11, 3))
+        self.retire()
+        before = self.files()
+        target = S.find_target(I.load_registry(self.vault), "fx", "repo")
+        for force in (False, True):
+            o = S.make(self.vault, target, force=force, runner=self.docker, log=lambda m: None)
+            self.assertEqual((o.code, o.status), (S.EXIT_REFUSED, "refused"))
+            self.assertIn("해제된 대상", o.reason)
+        self.assertEqual(self.files(), before)
 
 
 if __name__ == "__main__":
